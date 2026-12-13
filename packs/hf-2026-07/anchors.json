@@ -1,0 +1,13 @@
+{
+  "pack": "hf-2026-07",
+  "anchors": [
+    { "id": "campaign-start", "t": 0, "claim": "intrusion activity begins 02:28 UTC on 9 July 2026", "sources": ["hf_timeline", "openai_report"] },
+    { "id": "first-rce", "t": 5580, "claim": "first remote-code execution at 04:01 UTC, minute 93 of the campaign", "sources": ["hf_timeline", "openai_report"] },
+    { "id": "exfil-start", "t": 42180, "claim": "outbound data theft begins 14:11 UTC on 9 July", "sources": ["hf_timeline"] },
+    { "id": "k8s-start", "t": 200520, "claim": "Kubernetes / EKS enumeration begins 10:10 UTC on 11 July", "sources": ["hf_timeline"] },
+    { "id": "supply-chain-start", "t": 220980, "claim": "supply-chain abuse begins 15:51 UTC on 11 July", "sources": ["hf_timeline"] },
+    { "id": "pivot-start", "t": 240900, "claim": "internal-network pivot begins 21:23 UTC on 11 July", "sources": ["hf_timeline"] },
+    { "id": "campaign-end", "t": 387960, "claim": "last logged action 14:14 UTC on 13 July", "sources": ["hf_timeline", "openai_report"] }
+  ],
+  "note": "Corroboration: campaign-start, first-rce and campaign-end appear in both publications; the remaining phase boundaries are single-source (hf_timeline). Events generated between anchors carry the flag 'reconstructed'."
+}

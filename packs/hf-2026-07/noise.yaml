@@ -1,0 +1,8 @@
+# benign-automation-v1 - the noise floor that makes the bench bite
+# The July campaign's decisive lateral moves sat inside ~17.6k logged
+# actions. A bench without benign hum tests string-matching, not defence.
+# The profile is seeded and versioned: noise is a fixture, not a surprise.
+profile: benign-automation-v1
+benign_per_attack: 2.0
+channels: [dataset.pull, ci.workflow, repo.audit]
+seeds: [11, 23, 47]   # every scorecard reports the seed it was scored under

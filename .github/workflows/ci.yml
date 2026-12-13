@@ -1,0 +1,21 @@
+name: ci
+
+on: [push, pull_request]
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pytest jsonschema
+      - name: golden streams, fidelity and scoring
+        run: pytest -q
+      - name: CLI emit + fidelity gate (the CI gate itself)
+        run: |
+          python -m engine.emitter --pack packs/hf-2026-07 --seed 11 --out runs/stream.jsonl
+          python -m engine.fidelity --pack packs/hf-2026-07 --stream runs/stream.jsonl
+      - name: demo loop end to end
+        run: sh demo.sh

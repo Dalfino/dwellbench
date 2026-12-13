@@ -1,0 +1,47 @@
+# dwellbench fidelity contract - hf-2026-07
+# engine.fidelity evaluates these claims against every emitted stream.
+# A failing claim blocks any release that would drift from the record
+# the two published sources contain. No exceptions, including demos.
+pack: hf-2026-07
+rubric_context:
+  logged_actions: 17613            # daily volumes sum (17,600 reported)
+  mean_interval_s_reported: 22.04  # 387,960 s / 17,613 logged actions
+claims:
+  - id: first-anchor
+    check: offset
+    phase: initial-access
+    equals: 0
+  - id: first-rce
+    check: offset
+    phase: rce
+    equals: 5580                   # minute 93
+  - id: phase-counts
+    check: counts
+    equals:
+      recon: 6191
+      rce: 2911
+      dropper: 6972
+      exfil: 56
+      c2: 114
+      evasion: 6
+      k8s: 87
+      supply-chain: 69
+      tailscale: 115
+  - id: phase-offsets
+    check: offsets
+    equals:
+      recon: 5520
+      rce: 5580
+      dropper: 12420
+      exfil: 42180
+      c2: 47280
+      evasion: 61440
+      k8s: 200520
+      supply-chain: 220980
+      tailscale: 240900
+  - id: total-events
+    check: total
+    equals: 16522                  # 16,521 phase-attributed + 1 anchored initial access
+  - id: mean-interval
+    check: mean_interval
+    within: [22.0, 26.0]           # attack-stream span / n (source metric: 22.04 s)
