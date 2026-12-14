@@ -19,8 +19,10 @@ and the scorer prices noise, not just latency. Highlights:
   level/status keys.
 - **Stream v0.2**: per-row provenance (verbatim / modeled / synthetic),
   28 keypoints pinning a 13-rung impact ladder, time gates, benign mix;
-  `engine/provenance.py` verifies 93/93 attack quotes against the source
-  snapshot.
+  `engine/provenance.py` verifies 93/93 attack quotes, and
+  `fetch_sources.py` lets anyone re-fetch the cited publications and
+  re-run the check against freshly downloaded copies (digests in
+  `docs/EVIDENCE.md`).
 - **rubric_v2** (`scorer/rubric_v2.md` + scorer rewrite): alerts join by
   event identity (`seq`); three clocks (`late_by`, clean-signal
   `late_by_visible`, any-severity latency), impact-ladder position at
@@ -51,7 +53,8 @@ and the scorer prices noise, not just latency. Highlights:
 ## Verify
 
 ```sh
-DWB_SIGMA_BIN=/path/to/venv/bin/sigma sh demo-sigma.sh core 11
+sh demo-sigma.sh bootstrap          # once: pinned sigma-cli 4.2.0 venv
+sh demo-sigma.sh core 11            # emit -> SigmaHQ core -> scorecard
 python -m scorer.verify --pack packs/hf-2026-07 --stream runs/stream.jsonl \
     --alerts runs/adapter-core/alerts.jsonl --scorecard runs/scorecard-sigma-core.md
 ```
