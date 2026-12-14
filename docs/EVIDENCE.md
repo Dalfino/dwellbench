@@ -152,3 +152,11 @@ the known adapter gap. The free-SIEM row (Wazuh/Elastic via docker) is
 specified but blocked in this sandbox: no docker, podman, or nc available
 - `sh demo-benign.sh` output pipes cleanly into any RFC 5424 collector
 via `adapters.wire` instead.
+
+## Roadmap items now shipped (post-v0.2.0-alpha)
+
+- Bursty timing ensemble: `timing_model: anchored-jitter-burst-v1`
+  (opt-in, exponential inter-arrival, endpoints pinned; default packs
+  unchanged - stream hashes untouched). 4 timing tests.
+- External-pack acceptance checklist: `docs/PACK_CHECKLIST.md` (10
+  checks CI can enforce).

@@ -46,7 +46,7 @@ from pathlib import Path
 import yaml
 
 from engine.behaviors import (PROV_BENIGN, Content, choose_weighted, render)
-from engine.timing import distribute
+from engine.timing import distribute_for
 
 SCHEMA = "dwellbench.pack/v0.2"
 BENIGN = "benign"
@@ -138,7 +138,8 @@ def emit_rows(pack_dir: Path, seed: int, speed: float = 1.0,
         if n_fill < 0:
             raise PackError(f"phase {phase!r}: {len(placed)} keypoints exceed "
                             f"its {grp['n']} events")
-        for t in distribute(n_fill, grp["t0"], grp["t1"], rng):
+        for t in distribute_for(pack.get("timing_model"), n_fill,
+                                grp["t0"], grp["t1"], rng):
             eligible = [b for b in behaviors
                         if (floor := content.floor(b)) is None or floor <= t]
             if not eligible:

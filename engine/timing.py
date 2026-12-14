@@ -20,3 +20,32 @@ def distribute(n: int, t0: int, t1: int, rng) -> list[int]:
         return [t0] * n
     interior = sorted(int(rng.uniform(t0, t1)) for _ in range(n - 2))
     return [t0] + interior + [t1]
+
+
+def distribute_burst(n: int, t0: int, t1: int, rng) -> list[int]:
+    """anchored-jitter-burst-v1: interior offsets follow an exponential
+    inter-arrival (clutch-then-idle cadence), endpoints still pinned.
+    Mean gap = span / n, clamped to the window. Opt-in per pack via
+    `timing_model: anchored-jitter-burst-v1`; the default stays uniform."""
+    if n <= 0:
+        return []
+    if n == 1:
+        return [t0]
+    if t1 <= t0:
+        return [t0] * n
+    span = t1 - t0
+    mean_gap = span / max(n - 1, 1)
+    t = float(t0)
+    out = [t0]
+    for _ in range(n - 2):
+        t += rng.expovariate(1.0 / mean_gap)
+        out.append(int(min(max(t, t0), t1)))
+    out.append(t1)
+    return sorted(out[:n - 1]) + [t1]
+
+
+def distribute_for(model: str, n: int, t0: int, t1: int, rng) -> list[int]:
+    """Dispatch on the pack's timing_model (default: anchored-jitter-v1)."""
+    if model == "anchored-jitter-burst-v1":
+        return distribute_burst(n, t0, t1, rng)
+    return distribute(n, t0, t1, rng)
