@@ -44,6 +44,14 @@ bands in `docs/M3_SIGMA_SHAKEDOWN.md`, ruleset pinned to SigmaHQ
   sync (verified against the pinned ruleset, see
   `packs/hf-2026-07/benign.yaml`).
 
+## The result, in two pictures
+
+![How late is the page, and what does it cost in noise](assets/three-clocks.png)
+
+![What SigmaHQ sees on this intrusion](assets/coverage-heatmap.png)
+
+Numbers behind both: `docs/M3_SIGMA_SHAKEDOWN.md` (attack), `docs/BENIGN_FLOOR.md` (false positives on a never-attacked platform: 59.9 HIGH+ pages/day, all from one rule).
+
 ## Definition of done (Law 1: runnable by a stranger)
 
 1. [x] One-command offline run: `sh demo.sh` (after `pip install pyyaml`)
