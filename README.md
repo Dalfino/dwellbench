@@ -65,6 +65,14 @@ Real stack (sigma-cli in a pinned venv, bootstrapped for you):
 ```sh
 sh demo-sigma.sh bootstrap       # once: .dwb/venv with sigma-cli 4.2.0
 sh demo-sigma.sh core 11         # emit -> SigmaHQ core -> scorecard
+sh demo-benign.sh core 11        # the FP floor: 4.5 days, zero attacks
+```
+
+Wire formats for real ingestion (RFC 5424 syslog, OTLP logs export):
+
+```sh
+python -m adapters.wire --stream runs/stream.jsonl --format syslog --out runs/syslog.txt
+python -m adapters.wire --stream runs/stream.jsonl --format otlp  --out runs/otlp.json
 ```
 
 Manual loop:

@@ -89,6 +89,35 @@ python -m engine.provenance --pack packs/hf-2026-07 \
     --sources sources --out /tmp/prov.json
 ```
 
+## The benign floor (FP torture test)
+
+`packs/hf-2026-07-benign-floor`: the same window and hum, zero attacks.
+SigmaHQ core, all scopes, median over seeds 3, 7, 11, 23, 42:
+
+```
+269 HIGH+ pages / 4.49 days = 59.9 HIGH+ pages/day
+from exactly one rule: Suspicious Activity in Shell Commands
+(2aa1440c), fed by exactly one benign behavior: bn-sbx-base64
+```
+
+That is the same 59.9/day the attack pack's FP line shows - the shakedown
+numbers were driven by this one benign behavior all along. Details and
+per-seed table: `docs/BENIGN_FLOOR.md`; per-rule handout:
+`scorer.attribution` (`docs/floor-attribution-example.md`).
+
+## Wire formats
+
+`adapters.wire` converts any stream to RFC 5424 syslog lines or an OTLP
+logs-export JSON body (49,566 rows round-trip on seed 11), label-stripped,
+with event identity (`seq`) in the structured data / attributes.
+
+## Signed alert channel
+
+`adapters.webhook --secret`: HMAC-SHA256 per POST, constant-time compare,
+`401` on forgery; every POST journaled to `<alerts>.receipts.jsonl` with
+its signature verdict. `scorer.verify --receipts` fails a scorecard whose
+alerts lack signed receipts. Contract: `docs/CONTRACT.md`.
+
 ## Webhook smoke test (unchanged from v0.1)
 
 ```

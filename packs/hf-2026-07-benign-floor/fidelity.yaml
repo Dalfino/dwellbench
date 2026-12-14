@@ -1,0 +1,13 @@
+# dwellbench fidelity contract - hf-2026-07-benign-floor
+# The floor's promise: zero attack events, the pinned benign volume,
+# honest provenance. Same gate discipline as the attack pack.
+pack: hf-2026-07-benign-floor
+claims:
+  - id: zero-attacks
+    check: total
+    equals: 0
+  - id: floor-volume
+    check: benign_total
+    equals: 33044              # meta.benign_total, 2.0 x the attack pack's floor
+  - id: provenance
+    check: provenance          # every row synthetic; no attack labels anywhere

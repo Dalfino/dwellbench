@@ -1,0 +1,27 @@
+# dwellbench scenario pack - hf-2026-07-benign-floor
+# The false-positive torture test: the SAME window, the SAME sites, the
+# SAME benign hum (pinned copies of ../hf-2026-07/{attack,benign}.yaml,
+# same density) - and no attack phases at all. Anything that pages on
+# this stream is wrong about a platform that was never attacked.
+schema: dwellbench.pack/v0.2
+meta:
+  id: hf-2026-07-benign-floor
+  title: Pure-benign floor - 4.5 days of build/k8s/scanning hum, zero attack
+  sources:
+    - id: hf_timeline
+      title: "Anatomy of a Frontier Lab Agent Intrusion: A Technical Timeline of the July 2026 Incident"
+      url: "https://huggingface.co/blog/agent-intrusion-technical-timeline"
+  window:
+    start: "2026-07-09T02:28:00Z"
+    end: "2026-07-13T14:14:00Z"
+    duration_s: 387960          # identical window to hf-2026-07
+  capture_flag: synthetic       # nothing here pretends to be captured telemetry
+  benign_total: 33044           # 2.0 x 16,522 - the floor density the attack pack runs on
+timing_model: anchored-jitter-v1
+stages: []
+events: []                      # no attack phases: the whole point of this pack
+content:
+  behaviors: behaviors.yaml     # same taxonomy/presets, keypoints removed
+  attack: attack.yaml           # pinned copy (unused by the scenario, kept for lint)
+  benign: benign.yaml           # pinned copy of the attack pack's benign hum
+fidelity: fidelity.yaml

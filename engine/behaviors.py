@@ -84,8 +84,9 @@ class Content:
     """Loaded, validated behavior content of one pack."""
 
     def __init__(self, pack_dir: Path, window_start: datetime | None = None,
-                 window_s: int | None = None):
+                 window_s: int | None = None, attack_used: bool = True):
         pack_dir = Path(pack_dir)
+        self.attack_used = attack_used
         docs = {}
         for name, schema in SCHEMAS.items():
             path = pack_dir / name
@@ -118,7 +119,11 @@ class Content:
 
     # -- validation ----------------------------------------------------------
     def lint(self, window_start=None, window_s=None) -> list[str]:
-        """Cross-reference check of the three content files."""
+        """Cross-reference check of the three content files. A pack that
+        declares no attack events (pure-benign floor) skips the attack-only
+        invariants - keypoint-gated fills and ladder pinning cannot fire on
+        content that is never emitted."""
+        attack_used = getattr(self, "attack_used", True)
         bad: list[str] = []
         for name, schema in SCHEMAS.items():
             got = self.docs[name].get("schema")
@@ -157,7 +162,7 @@ class Content:
                                  **(behavior.get("fields") or {})}.items():
                 _walk_values(value, f"{bid}.{field}", bad)
             gate = behavior.get("not_before")
-            if gate is not None:
+            if gate is not None and (attack_used or not is_attack):
                 if str(gate)[:2].isdigit():
                     self._stamp(bid, gate, window_start, window_s, bad)
                 elif str(gate) not in {kp["id"] for kp in self.keypoints}:
@@ -188,7 +193,8 @@ class Content:
             seen_kp.add(kid)
         pinned = {kp["behavior"] for kp in self.keypoints}
         for rung in self.ladder:
-            if not any(self.by_id[b].get("rung") == rung["id"] for b in pinned):
+            if attack_used and not any(self.by_id[b].get("rung") == rung["id"]
+                                       for b in pinned):
                 bad.append(f"rung {rung['id']}: no keypoint pins a behavior on "
                            f"this rung, so its first-seen time would be luck")
         for name, weight in (self.benign.get("mix") or {}).items():

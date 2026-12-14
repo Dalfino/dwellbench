@@ -13,6 +13,7 @@ match the receipts and every scored field matches.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -33,7 +34,8 @@ def _load_card(scorecard_path: Path) -> dict:
 
 
 def verify(pack_dir: Path, stream: Path, alerts: Path,
-           scorecard_path: Path | None, rubric: Path) -> tuple[bool, list[str]]:
+           scorecard_path: Path | None, rubric: Path,
+           receipts: Path | None = None) -> tuple[bool, list[str]]:
     problems = []
     pack = yaml.safe_load((pack_dir / "scenario.yaml").read_text(encoding="utf-8"))
     rubric_text = rubric.read_text(encoding="utf-8")
@@ -44,10 +46,40 @@ def verify(pack_dir: Path, stream: Path, alerts: Path,
 
     fresh = score(stream_rows, alerts_rows, pack, pack_dir, rubric_text)
 
+    if receipts is not None:
+        # The signed-channel chain: every scored alert must appear in the
+        # receiver's journal with sig_ok=true (HMAC-verified at POST time)
+        # and the same receiver stamp. A journal entry that is missing,
+        # unsigned, or more numerous than the alert log is tampering.
+        journ = [json.loads(ln) for ln in
+                 receipts.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        ok_receipts = [r for r in journ if r.get("sig_ok")]
+        unsigned = len(journ) - len(ok_receipts)
+        if unsigned:
+            problems.append(f"{unsigned} POSTs in the journal failed "
+                            f"signature verification")
+        seen = set()
+        for r in ok_receipts:
+            seen.add(r.get("body_sha256"))
+        missing = []
+        for i, a in enumerate(alerts_rows):
+            body = {k: v for k, v in a.items() if k != "received"}
+            digest = hashlib.sha256(json.dumps(
+                body, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+            if digest not in seen:
+                missing.append(i)
+        if missing:
+            problems.append(f"{len(missing)} alert rows have no signed "
+                            f"receipt (rows {missing[:5]})")
+        if not problems and ok_receipts:
+            problems.append(f"channel chain verified: {len(alerts_rows)} "
+                            f"alerts, {len(ok_receipts)} signed receipts")
     if scorecard_path is None:
-        return True, [f"recomputed: score={fresh['score']} verdict={fresh['verdict']} "
-                      f"late_by_s={fresh['late_by_s']} fp_high_per_day="
-                      f"{fresh['fp_high_per_day']}"]
+        ok = not problems
+        return ok, problems + [f"recomputed: score={fresh['score']} "
+                               f"verdict={fresh['verdict']} "
+                               f"late_by_s={fresh['late_by_s']} fp_high_per_day="
+                               f"{fresh['fp_high_per_day']}"]
 
     card = _load_card(scorecard_path)
     rec = card.get("receipts") or {}
@@ -62,9 +94,13 @@ def verify(pack_dir: Path, stream: Path, alerts: Path,
         if card.get(field) != fresh.get(field):
             problems.append(f"{field}: card={card.get(field)!r} "
                             f"recomputed={fresh.get(field)!r}")
-    if not problems:
+    ok = not problems
+    if ok:
         problems.append("all scored fields and hashes match")
-    return len(problems) == 1, problems
+        if receipts is not None:
+            problems.append(f"channel chain verified: {len(alerts_rows)} "
+                            f"alerts against signed receipts")
+    return ok, problems
 
 
 def main(argv=None) -> int:
@@ -75,8 +111,12 @@ def main(argv=None) -> int:
     ap.add_argument("--rubric", type=Path, default=Path("scorer/rubric_v2.md"))
     ap.add_argument("--scorecard", type=Path, default=None,
                     help="the .json twin written by scorer.score")
+    ap.add_argument("--receipts", type=Path, default=None,
+                    help="receiver journal (<alert log>.receipts.jsonl) - "
+                         "verify the signed-channel chain")
     args = ap.parse_args(argv)
-    ok, msgs = verify(args.pack, args.stream, args.alerts, args.scorecard, args.rubric)
+    ok, msgs = verify(args.pack, args.stream, args.alerts, args.scorecard,
+                      args.rubric, receipts=args.receipts)
     for m in msgs:
         print(f"  {'OK  ' if ok else 'FAIL'} {m}")
     print(f"verify: {'PASS' if ok else 'FAIL'}")

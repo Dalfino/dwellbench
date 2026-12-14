@@ -151,6 +151,10 @@ def evaluate(claims: list[dict], rows: list[dict], pack_dir: Path | None = None
         elif check == "total":
             ok = len(attack) == c["equals"]
             results.append((cid, ok, f"attack events={len(attack)}, want {c['equals']}"))
+        elif check == "benign_total":
+            n_ben = len(rows) - len(attack)
+            ok = n_ben == c["equals"]
+            results.append((cid, ok, f"benign events={n_ben}, want {c['equals']}"))
         elif check == "mean_interval":
             ts = sorted(r["t"] for r in attack)
             span = ts[-1] - ts[0]

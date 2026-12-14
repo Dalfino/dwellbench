@@ -10,6 +10,10 @@ events draw from random.Random(seed), benign events from
 random.Random(seed + 1), so switching the benign floor off leaves every
 attack event unchanged.
 
+A pack with an empty `events:` list and `meta.benign_total: N` emits N
+benign events and nothing else - the pure-benign floor used to price
+false positives without an attack (packs/hf-2026-07-benign-floor).
+
 Stream row (dwellbench stream v0.2):
 
     seq        position in the full stream
@@ -67,7 +71,7 @@ def load_pack(pack_dir: Path) -> dict:
     if pack.get("schema") != SCHEMA:
         raise PackError(f"unsupported pack schema {pack.get('schema')!r}, "
                         f"want {SCHEMA!r}")
-    for grp in pack["events"]:
+    for grp in (pack.get("events") or []):
         if grp["n"] < 1 or grp["t0"] > grp["t1"]:
             raise PackError(f"bad event group {grp.get('phase')}")
     content = pack.get("content") or {}
@@ -82,7 +86,9 @@ def load_pack(pack_dir: Path) -> dict:
     except ImportError:
         pass
     # Content is validated on load: unknown references fail here, loudly.
-    Content(pack_dir, window_start(pack), int(pack["meta"]["window"]["duration_s"]))
+    # A pack with no attack events skips the attack-only invariants.
+    Content(pack_dir, window_start(pack), int(pack["meta"]["window"]["duration_s"]),
+            attack_used=bool(pack.get("events")))
     return pack
 
 
@@ -109,16 +115,17 @@ def emit_rows(pack_dir: Path, seed: int, speed: float = 1.0,
     start = window_start(pack)
     duration_s = int(pack["meta"]["window"]["duration_s"])
     rng = random.Random(seed)
-    content = Content(pack_dir, start, duration_s).resolve(start, rng)
+    content = Content(pack_dir, start, duration_s,
+                      attack_used=bool(pack.get("events"))).resolve(start, rng)
     by_phase = content.attack_by_phase()
     kps_by_phase = content.keypoints_by_phase()
     rows: list[dict] = []
 
-    orphan = set(kps_by_phase) - {grp["phase"] for grp in pack["events"]}
+    orphan = set(kps_by_phase) - {grp["phase"] for grp in (pack.get("events") or [])}
     if orphan:
         raise PackError(f"keypoints name phases the scenario does not emit: "
                         f"{sorted(orphan)}")
-    for grp in pack["events"]:
+    for grp in (pack.get("events") or []):
         phase = grp["phase"]
         behaviors = by_phase.get(phase)
         if not behaviors:
@@ -144,7 +151,10 @@ def emit_rows(pack_dir: Path, seed: int, speed: float = 1.0,
     n_attack = len(rows)
     if noise:
         profile = content.benign
-        n_benign = int(round(n_attack * float(profile["benign_per_attack"])))
+        # meta.benign_total pins an absolute floor size - how a pure-benign
+        # pack (no attack phases) keeps the same hum the attack pack runs on
+        n_benign = int(pack["meta"].get("benign_total")
+                       or round(n_attack * float(profile["benign_per_attack"])))
         mix = profile["mix"]
         by_logsource: dict[str, list[dict]] = {}
         for b in content.benign["behaviors"]:
