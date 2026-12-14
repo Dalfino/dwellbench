@@ -10,31 +10,28 @@ has a receipt (a number, a file, or a CI gate), never a vibe.
 |---|---|---|---|
 | M0 | Research & gap analysis: 2026 machine-speed attacks, GitHub/HF inventory | **done** | companion report v1.1 (+ PDF), December 2026 |
 | M1 | Concept hardening: adoption, practicality, fidelity rounds folded into the proposal | **done** | report ch10-11 + Appendix F sketches |
-| M2 | v0.1.0-alpha scaffold: runnable loop, pack, scorer, controls, tests, CI | **done** | `docs/EVIDENCE.md`: fidelity 6/6, pytest 7/7, two control-row scorecards with SHA-256 receipts |
-| M3 | First proof: score a real open stack (Sigma out-of-the-box on a free SIEM) and publish the first honest headline number | **next** | first real scorecard next to the control rows |
-| M4 | Audience: public GitHub repo + tagged release + CI badge + launch post | **repo live** (github.com/Dalfino/dwellbench, v0.1.0-alpha release, CI badge) - launch post pending | release + receipts in docs/EVIDENCE.md |
-| M5 | v0.2.0: ship the declared stubs (multi-seed variance, bursty ensemble, syslog/OTLP, in-process sigma) | planned | changelog v0.2.0 |
+| M2 | v0.1.0-alpha scaffold: runnable loop, pack, scorer, controls, tests, CI | **done** | `docs/EVIDENCE.md`: fidelity gate, pytest, control-row scorecards with SHA-256 receipts |
+| M3 | First proof: real SigmaHQ packages scored through `sigma match` across seeds/scopes | **done** | `docs/M3_SIGMA_SHAKEDOWN.md`: 5 seeds x 3 packages x 2 scopes + controls, all scorecards receipt-pinned |
+| M4 | Audience: tagged release + launch post | **in progress** | launch post draft in `docs/LAUNCH_POST.md` (never published without the owner's explicit go) |
+| M5 | v0.2 hardening: stream v0.2 with provenance + impact ladder, rubric_v2, verify script, sigma adapter, multi-seed variance | **done** | CHANGELOG v0.2.0-alpha; 24 tests; fidelity 10/10 on 42 seeds |
 | M6 | Community: external packs and scorecards accepted via the fidelity gate | later | leaderboard with non-owner rows |
 
-## Publish (M4) - executed 2026-12-13 (repo: github.com/Dalfino/dwellbench)
+## Publish (M4)
 
-```sh
-cd dwellbench
-git init -b main && git add -A && git commit -m "dwellbench v0.1.0-alpha"
-gh repo create dwellbench --public --source . --push
-git tag v0.1.0-alpha && git push origin v0.1.0-alpha
-gh release create v0.1.0-alpha --title "v0.1.0-alpha" --notes "First public scaffold. See docs/EVIDENCE.md for receipts."
-```
+The repo is already on GitHub (`Dalfino/dwellbench`). Every release is a
+tag + zip + the shakedown doc; the launch post ships only as a draft file
+until the owner says "publish".
 
 ## Ideas checklist
 
-### v0.2 stubs (declared in README - ship these first)
+### v0.3 candidates (next)
 
-- [ ] Multi-seed variance: score N seeds, publish median + band on every row
-- [ ] Bursty timing-ensemble member calibrated on published burst statistics
+- [ ] Webhook event-identity contract (signed `seq`, server-side receipt)
 - [ ] Syslog (RFC 5424) and OpenTelemetry OTLP emitters
-- [ ] `adapters/inproc_sigma.py` implementation (sigma-cli in-process)
-- [ ] Re-basing rule for webhook alerts from `--speed` compressed runs
+- [ ] Bursty timing-ensemble member calibrated on published burst statistics
+- [ ] Auditd PATH/AVC transcode (file-audit rules)
+- [ ] Per-rule FP attribution view (which benign behaviors feed which rules)
+- [ ] Hard jsonschema gate in CI (currently optional dependency)
 
 ### Pack expansion
 
@@ -45,17 +42,17 @@ gh release create v0.1.0-alpha --title "v0.1.0-alpha" --notes "First public scaf
 
 ### Adoption (from the report's ch10 plan)
 
-- [ ] Launch post: "the do-nothing control beats your stack" - lead with the control-row numbers
-- [ ] One-page factsheet with the two-clocks graphic for social
+- [x] Lead the launch post with the first measured numbers (drafted, unpublished)
+- [ ] One-page factsheet with the three-clocks graphic for social
 - [ ] Pitch rule-pack maintainers with the in-process adapter (zero infra for them)
 - [ ] "Confess your late_by" framing: invite teams to publish their own scorecards
-- [x] CI badge + fidelity-passing badge in the README
+- [ ] CI badge + fidelity-passing badge in the README
 
 ### Fidelity & reputation (ch11 discipline)
 
-- [ ] Hard jsonschema gate in CI (currently optional dependency)
-- [ ] Scorecard verifier: standalone script that recomputes receipts and says PASS/FORGED
-- [ ] Variance disclosure column on the leaderboard (needs multi-seed first)
+- [x] Scorecard verifier: `python -m scorer.verify` recomputes receipts, says PASS/FAIL
+- [x] Multi-seed median + band on every shakedown row
+- [ ] Variance disclosure column on the public leaderboard page
 - [ ] Third-party pack review checklist for M6 acceptance
 
 ## What the bench deliberately does not chase

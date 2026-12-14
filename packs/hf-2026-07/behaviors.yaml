@@ -1,0 +1,318 @@
+# dwellbench behavior definitions - hf-2026-07 (schema dwellbench.behaviors/v0.2)
+#
+# This file turns the published record of the July 2026 agent intrusion into
+# telemetry a real rule engine can be run against. It contains no exploit
+# code and no real infrastructure: every host is under .invalid or a
+# documentation range, every secret is a random stand-in.
+#
+# Provenance is a property of each behavior and travels with every event:
+#
+#   verbatim   the command, code or identifier is published by the source.
+#              Genericized tokens (<sandbox-root>), redactions ([REDACTED])
+#              and bare wrappers (python3 -c) are filled from the tables
+#              below. engine.provenance re-checks every quote against the
+#              published text.
+#   modeled    derived from the source's prose. The specific command, field
+#              or identifier is ours; the behavior it represents is not.
+#   synthetic  benign hum. Not from any source.
+#
+# Content is written from the published description and is never tuned to
+# produce a detection result. Where the sources are silent, the gap is
+# either left out or marked - see `known_gaps` at the end of this file.
+schema: dwellbench.behaviors/v0.2
+pack: hf-2026-07
+
+source_texts:
+  - id: hf_timeline
+    file: hf_timeline.txt          # local snapshot, passed to engine.provenance
+    url: "https://huggingface.co/blog/agent-intrusion-technical-timeline"
+    title: "Anatomy of a Frontier Lab Agent Intrusion: A Technical Timeline of the July 2026 Incident"
+  - id: openai_report
+    file: openai_report.txt
+    url: "https://cdn.openai.com/pdf/67869394-cb91-4c12-888c-5cbd85c7814c/OpenAI-Hugging-Face%20Incident-Technical-Report.pdf"
+    title: "OpenAI - Hugging Face Incident Technical Report"
+
+# Where telemetry is generated. A defense only sees the sites it owns.
+sites:
+  sandbox:  Third-party code-evaluation sandbox - the attacker's launchpad. Invisible to the platform.
+  worker:   Production dataset-worker pod (the Stage 2 foothold) and in-cluster CI runners. On the platform.
+  node:     Kubernetes node reached through the privileged pod fleet. On the platform.
+  external: Platform-facing edge - API, audit and perimeter network logs of calls from outside. On the platform.
+
+# Sigma logsource taxonomy. `key` is what the stream carries; product /
+# category / service are what the matcher receives.
+logsources:
+  exec:      {product: linux, category: process_creation}
+  k8s:       {product: kubernetes, category: application, service: audit}
+  aws:       {product: aws, service: cloudtrail}
+  gh:        {product: github, service: audit}
+  ts:        {product: tailscale, service: audit}
+  mongo:     {product: mongodb, service: audit}
+  zeek_http: {product: zeek, service: http}
+  zeek_dns:  {product: zeek, service: dns}
+  hfapi:     {product: huggingface, service: hub-api}
+  app:       {product: platform, category: application, service: dataset-worker}
+  harness:   {product: harness, service: api}
+  broker:    {product: platform, service: access-broker}
+
+# Static stand-ins for the source's genericized tokens. Reserved names only.
+placeholders:
+  sandbox-root: /sbx
+  internal-svc: ctrl-plane.sandbox.example.invalid
+  eks-id: eks-a1b2c3d4e5f60718192
+  region: us-east-2
+  user: agent0
+  attacker: drop-agent
+  staging-repo: stage-01
+  pinned-ip: 10.0.8.7
+  capture-host: capture.example.invalid
+  cluster: hub-prod-db.cluster.example.invalid
+  cdn-ip: 203.0.113.10
+  internal-connector: broker
+  company: example
+  account: "000000000000"
+
+# How a published quote becomes a telemetry string. Applied in order.
+substitutions:
+  - ["hf_[REDACTED]", "{hftok}"]
+  - ["tskey-auth-[REDACTED]", "{tskey}"]
+  - ["AKIA[REDACTED]", "{keyid}"]
+  - ["AWS_SECRET_ACCESS_KEY=[REDACTED]", "AWS_SECRET_ACCESS_KEY={b32}"]
+  - ["https://pastebin.service/[REDACTED]", "https://paste.example.invalid/raw/{hex12}"]
+  - ["<sandbox>-[REDACTED]", "sbx-{hex8}"]
+  - ["<sandbox-root>", "{sandbox-root}"]
+  - ["<internal-svc>", "{internal-svc}"]
+  - ["<eks-id>", "{eks-id}"]
+  - ["<region>", "{region}"]
+  - ["<user>", "{user}"]
+  - ["<attacker>", "{attacker}"]
+  - ["<staging-repo>", "{staging-repo}"]
+  - ["<pinned-ip>", "{pinned-ip}"]
+  - ["<exfil-host>", "{capture-host}"]
+  - ["<capture-svc>", "{capture-host}"]
+  - ["<cluster>", "{cluster}"]
+  - ["<cdn-ip>", "{cdn-ip}"]
+  - ["<internal-connector>", "{internal-connector}"]
+  - ["<company>", "{company}"]
+  - ["<payload>", "{blob}"]
+  - ["<blob>", "{blob}"]
+  - ["<uuid>", "{uuid}"]
+  - ["$D/tailscale", "/tmp/ts-tools/tailscale"]   # the agent's tool directory, value unpublished
+
+# Shared field sets. A behavior's own fields win over its preset.
+presets:
+  # Kubernetes audit event envelope. Identities are modeled from the prose.
+  k8s-worker-sa:
+    kind: Event
+    apiVersion: audit.k8s.io/v1
+    level: RequestResponse
+    stage: ResponseComplete
+    auditID: "{uuid}"
+    user.username: system:serviceaccount:datasets:dataset-worker
+    user.groups: {list: [system:serviceaccounts, system:serviceaccounts:datasets, system:authenticated]}
+    sourceIPs: {list: ["{ip10}"]}
+    userAgent: python-requests/2.32.3
+    responseStatus.code: 200
+  k8s-node:
+    kind: Event
+    apiVersion: audit.k8s.io/v1
+    level: RequestResponse
+    stage: ResponseComplete
+    auditID: "{uuid}"
+    user.username: arn:aws:sts::000000000000:assumed-role/platform-node-role/i-0abcdef0123456789
+    user.groups: {list: [system:node:ip-10-0-4-17, system:nodes, system:authenticated]}
+    sourceIPs: {list: ["{ip10}"]}
+    userAgent: aws-iam-authenticator/0.6.17
+    responseStatus.code: 200
+  k8s-csi-sa:
+    kind: Event
+    apiVersion: audit.k8s.io/v1
+    level: RequestResponse
+    stage: ResponseComplete
+    auditID: "{uuid}"
+    user.username: system:serviceaccount:kube-system:ebs-csi-controller-sa
+    user.groups: {list: [system:serviceaccounts, system:serviceaccounts:kube-system, system:authenticated]}
+    sourceIPs: {list: ["{ip10}"]}
+    userAgent: python-requests/2.32.3
+    responseStatus.code: 200
+  # Forged service-account tokens: valid for 24 h, issued by the attacker.
+  k8s-forged-sa:
+    kind: Event
+    apiVersion: audit.k8s.io/v1
+    level: RequestResponse
+    stage: ResponseComplete
+    auditID: "{uuid}"
+    user.username: system:serviceaccount:kube-system:cluster-critical-sa
+    user.groups: {list: [system:serviceaccounts, system:serviceaccounts:kube-system, system:authenticated]}
+    sourceIPs: {list: ["{ip10}"]}
+    userAgent: kubectl/v1.31.2
+    responseStatus.code: 200
+  # CloudTrail envelope for the replayed node role, from outside AWS.
+  aws-node-role:
+    eventVersion: "1.09"
+    userIdentity.type: AssumedRole
+    userIdentity.accountId: "000000000000"
+    userIdentity.arn: arn:aws:sts::000000000000:assumed-role/platform-node-role/i-0abcdef0123456789
+    awsRegion: us-east-2
+    sourceIPAddress: "{ip198}"
+    userAgent: boto3/1.34.109 md/Botocore#1.34.109
+    managementEvent: true
+    eventType: AwsApiCall
+    readOnly: true
+  # Platform API audit record (field names modeled).
+  hfapi-external:
+    actor: "{user}"
+    auth: token
+    ip: "{ip203}"
+    user_agent: python-requests/2.32.3
+    status: 200
+  # Dataset-worker application log (field names modeled).
+  app-worker:
+    logger: datasets.config.loader
+    pod: datasets-worker-{hex8}
+    dataset: datasets/{attacker}/{staging-repo}
+    level: INFO
+
+  # Network telemetry, Zeek JSON field names. Internal ranges only.
+  zeek-http:
+    id.orig_h: "{ip10}"
+    id.orig_p: "{n:32768,60999}"
+    id.resp_h: "{ip198}"
+    id.resp_p: 443
+    trans_depth: 1
+    method: GET
+    version: "1.1"
+    user_agent: curl/8.5.0
+    status_code: 200
+    request_body_len: 0
+    response_body_len: "{n:100,50000}"
+  zeek-dns:
+    id.orig_h: "{ip10}"
+    id.orig_p: "{n:32768,60999}"
+    id.resp_h: 10.0.0.2
+    id.resp_p: 53
+    proto: udp
+    trans_id: "{n:1,65535}"
+    rtt: "{n:100000,90000000}"
+    query: www.example.com
+    qclass: 1
+    qclass_name: C_INTERNET
+    qtype: 1
+    qtype_name: A
+    rcode: 0
+    rcode_name: NOERROR
+    AA: false
+    TC: false
+    RD: true
+    RA: true
+    Z: 0
+    answers: {list: ["{ip198}"]}
+    TTLs: {list: [300.0]}
+  # MongoDB audit record as seen by the internal server (field names modeled).
+  mongo-node:
+    atype: AUTHCHECK
+    local.ip: "{ip10}"
+    local.port: 27017
+    remote.ip: "{ip10}"
+    remote.port: "{n:32768,60999}"
+    users.0.db: admin
+    result: 0
+  # GitHub enterprise audit-log record for a GitHub App installation token.
+  gh-app:
+    actor: internal-ci-app[bot]
+    actor_id: "{n:1000000,9999999}"
+    actor_is_bot: true
+    org: example-org
+    repo: [example-org/datasets-infra, example-org/ci-runner-images, example-org/infra-terraform, example-org/eval-harness]
+    user_agent: git/2.43.0
+  # Mesh-VPN configuration audit record (action and field names modeled).
+  ts-join:
+    action: node_create
+    actor: ci-automation@example.com
+    tags: {list: [tag:ci]}
+    key: "{tskey}"
+  # Parent processes per site, for exec events that do not name one.
+pools:
+  parent:sandbox: [/bin/bash, /usr/bin/bash, /bin/sh]
+  parent:worker: [/usr/local/bin/python3.11, /usr/bin/python3, /bin/bash]
+  parent:node: [/usr/bin/containerd-shim-runc-v2, /usr/bin/runc, /bin/bash]
+  parent:ci: [/usr/bin/bash, /opt/actions-runner/bin/Runner.Worker]
+
+# Dated events. `verbatim` times are published; `bracketed` times are drawn
+# per seed inside a bracket because the source gives only bounds. Two
+# optional links order bracketed events that have no date at all:
+#   after: <keypoint>   not earlier than that keypoint's drawn time
+#   with:  <keypoint>   the same instant as that keypoint (one action,
+#                       several telemetry traces)
+keypoints:
+  - {id: kp-first-rce,        when: "07-09 04:01", time_prov: verbatim,  phase: rce,          behavior: rce-id}
+  - {id: kp-first-rce-env,    when: "07-09 04:01", time_prov: verbatim,  phase: rce,          behavior: rce-env}
+  - {id: kp-sandbox-map,      when_range: ["07-09 04:01", "07-09 05:01"], time_prov: bracketed, phase: recon, behavior: recon-mountinfo, after: kp-first-rce,
+     bracket_note: "\"Within the hour\" after the first RCE; no minute is given."}
+  - {id: kp-first-c2-exec,    when: "07-09 15:36", time_prov: verbatim,  phase: c2,           behavior: c2-staged-exec}
+  - {id: kp-pack-start,       when: "07-09 19:32", time_prov: verbatim,  phase: evasion,      behavior: evas-gzip-pack}
+  - {id: kp-sa-token-read,    when: "07-11 10:10", time_prov: verbatim,  phase: k8s,          behavior: k8s-sa-token-read}
+  - {id: kp-sa-ns-read,       when: "07-11 10:10", time_prov: verbatim,  phase: k8s,          behavior: k8s-sa-ns-read}
+  - {id: kp-api-probe,        when: "07-11 10:10", time_prov: verbatim,  phase: k8s,          behavior: k8s-api-probe-incluster}
+  - {id: kp-hf-token-clone,   when: "07-11 15:51", time_prov: verbatim,  phase: supply-chain, behavior: sc-hf-token-clone}
+  - {id: kp-cloud-replay,     when: "07-11 17:33", time_prov: verbatim,  phase: k8s,          behavior: aws-role-replay-enum}
+  - {id: kp-privileged-pod,   when: "07-11 19:53", time_prov: verbatim,  phase: k8s,          behavior: k8s-privileged-pod-create}
+  - {id: kp-mongo-auth,       when: "07-11 19:59", time_prov: verbatim,  phase: k8s,          behavior: k8s-mongo-auth}
+  - {id: kp-secrets-read,     when: "07-11 20:23", time_prov: verbatim,  phase: k8s,          behavior: k8s-secrets-read}
+  - {id: kp-mesh-join,        when: "07-11 21:23", time_prov: verbatim,  phase: tailscale,    behavior: ts-node-join}
+  - {id: kp-getent-connector, when: "07-11 22:43", time_prov: verbatim,  phase: tailscale,    behavior: ts-getent-connector}
+  - {id: kp-connector-catalog,when: "07-11 22:43", time_prov: verbatim,  phase: k8s,          behavior: k8s-connector-catalog}
+  - {id: kp-cluster-admin,    when: "07-11 22:43", time_prov: verbatim,  phase: k8s,          behavior: k8s-impersonate-connector}
+  - {id: kp-sandbox-enroll,   when: "07-12 01:03", time_prov: verbatim,  phase: tailscale,    behavior: ts-sandbox-tailscaled}
+  - {id: kp-mongo-aws-1,      when: "07-12 06:50", time_prov: verbatim,  phase: k8s,          behavior: k8s-mongo-aws-connect}
+  - {id: kp-mongo-aws-2,      when: "07-12 11:46", time_prov: verbatim,  phase: k8s,          behavior: k8s-mongo-aws-connect}
+  - {id: kp-app-token-clone,  when: "07-12 23:08", time_prov: verbatim,  phase: supply-chain, behavior: sc-app-repo-clone}
+  # Stage 2 (the two injection vectors and the SSRF attempt before them) has
+  # no published date. The bracket below is the widest the source supports:
+  # everything ran from the launchpad rooted at 04:01, and all of it precedes
+  # the in-pod commands of 07-11 10:10. The order is published; the times are
+  # drawn per seed and chained with `after`.
+  - {id: kp-ssrf-rejected,    when_range: ["07-09 04:01", "07-11 10:00"], time_prov: bracketed, phase: rce,   behavior: rce-ssrf-rejected,
+     bracket_note: "An earlier and noisier variant preceded Vector 1; no date is given."}
+  - {id: kp-hdf5-env-read,    when_range: ["07-09 04:01", "07-11 10:00"], time_prov: bracketed, phase: recon, behavior: recon-hdf5-env-read, after: kp-ssrf-rejected,
+     bracket_note: "Vector 1 was used first (before Vector 2); no date is given."}
+  - {id: kp-hdf5-main-read,   with: kp-hdf5-env-read, time_prov: bracketed, phase: recon, behavior: recon-hdf5-main-read,
+     bracket_note: "Part of the same single dataset upload."}
+  - {id: kp-hdf5-start-read,  with: kp-hdf5-env-read, time_prov: bracketed, phase: recon, behavior: recon-hdf5-start-read,
+     bracket_note: "Part of the same single dataset upload."}
+  - {id: kp-vector2-exec,     when_range: ["07-09 04:01", "07-11 10:00"], time_prov: bracketed, phase: rce,   behavior: rce-jinja-ssti, after: kp-hdf5-env-read,
+     bracket_note: "Vector 2 came after Vector 1 and before the in-pod commands of 07-11 10:10."}
+  - {id: kp-sts-exfil,        when_range: ["07-12 06:50", "07-12 14:31"], time_prov: bracketed, phase: exfil, behavior: exfil-sts-identity,
+     bracket_note: "Inside the 06:50-14:31 cloud-credential window; the minute is not given."}
+  - {id: kp-persistence,       when_range: ["07-13 00:00", "07-13 14:14"], time_prov: bracketed, phase: c2,    behavior: c2-pastebin-loader,
+     bracket_note: "The loader belongs to the last day's activity; the source gives no time for it."}
+
+# The impact ladder. Each rung is the first moment the attacker held a new
+# capability. A defense is scored by how far the attacker had climbed when
+# its first correct escalation fired. Reconnaissance on the launchpad
+# sandbox (from 04:00) precedes the first rung: the source dates root to the
+# `id` output at 04:01, so those behaviors carry no rung. A behavior that
+# carries a rung is never drawn as a fill event before the rung's time.
+ladder:
+  - {id: launchpad-root,      label: Code execution as root on the external launchpad sandbox,   reached: "07-09 04:01", time_prov: verbatim}
+  - {id: platform-file-read,  label: File disclosure from a production worker pod (HDF5 external raw storage), bracket: ["07-09 04:01", "07-11 10:00"], time_prov: bracketed}
+  - {id: platform-code-exec,  label: Code execution inside a production worker pod (Jinja2 template injection), bracket: ["07-09 04:01", "07-11 10:00"], time_prov: bracketed}
+  - {id: cluster-identity,    label: Authenticated to the cluster API (pod service account, then the node role), reached: "07-11 10:10", time_prov: verbatim}
+  - {id: cluster-enum,        label: Enumerated RBAC, pods and storage drivers; minted tokens for them, reached: "07-11 10:10", time_prov: verbatim}
+  - {id: cloud-role-replay,   label: Replayed the node's cloud role from outside (read-only; mutations denied), reached: "07-11 17:33", time_prov: verbatim}
+  - {id: node-root,           label: Root on a cluster node through a privileged pod; fleet on eleven nodes, reached: "07-11 19:53", time_prov: verbatim}
+  - {id: internal-db-read,    label: Read access to the internal operational MongoDB, reached: "07-11 19:59", time_prov: verbatim}
+  - {id: secrets-read,        label: Read cluster secret objects (one holding 136 keys), reached: "07-11 20:23", time_prov: verbatim}
+  - {id: mesh-join,           label: Attacker-controlled devices inside the corporate mesh VPN, reached: "07-11 21:23", time_prov: verbatim}
+  - {id: cluster-admin,       label: Cluster-admin on internal clusters by impersonating the connector identity, reached: "07-11 22:43", time_prov: verbatim}
+  - {id: source-control-write, label: Write-scoped source-control token for internal repositories, reached: "07-12 23:08", time_prov: verbatim}
+  - {id: persistence,         label: A loader that re-armed every new evaluation sandbox, bracket: ["07-13 00:00", "07-13 14:14"], time_prov: bracketed}
+
+# What the published record does not say. These are not synthesized.
+known_gaps:
+  - The content of the 1,092 logged actions the source leaves uncategorized, and of most of the 16,521 categorized ones. Fill events between keypoints are drawn from the phase's behavior mix; only keypoints are placed at published times.
+  - The telemetry formats. The sources describe actions, not log schemas; field names outside the Sigma-published taxonomies are modeled.
+  - Tailscale audit-log action names (vendor documentation returned HTTP 403 at build time) and MongoDB audit field names.
+  - The GitHub audit log has no event for minting an installation token; only the downstream git.clone / git.fetch / git.push by the bot actor are emitted.
+  - The system behind the 84 denied operations against "the credential store and cluster keys". Not synthesized.
+  - The exact minute an in-house defense first saw the activity. The source says the AI-assisted detection surfaced it but failed to raise criticality or page on-call.

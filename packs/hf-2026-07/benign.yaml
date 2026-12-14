@@ -1,0 +1,1082 @@
+# Benign hum - hf-2026-07 (schema dwellbench.benign/v0.2)
+#
+# Synthetic background activity for every telemetry source the attacker
+# touches. None of it comes from a source: it is our model of what the
+# same systems emit when nobody is attacking them.
+#
+# The point is to make a score bite. A defense that alerts on `env`,
+# `base64 -d`, service-account token reads, pods/exec, CloudTrail
+# enumeration or token-bearing git clones is right about the attacker
+# and wrong about the platform. Behaviors that look like the intrusion
+# are marked hard_negative and name the logic they stress.
+#
+# The count and the mix are fixtures: benign_per_attack events per attack
+# event, split across sources by `mix`, spread uniformly over the window.
+schema: dwellbench.benign/v0.2
+pack: hf-2026-07
+profile: benign-automation-v2
+benign_per_attack: 2.0
+mix:
+  exec: 50
+  k8s: 8
+  aws: 5
+  gh: 4
+  ts: 2
+  mongo: 5
+  zeek_http: 8
+  zeek_dns: 5
+  hfapi: 5
+  app: 4
+  harness: 3
+  broker: 1
+
+presets:
+  k8s-ci-sa:
+    kind: Event
+    apiVersion: audit.k8s.io/v1
+    level: Request
+    stage: ResponseComplete
+    auditID: "{uuid}"
+    user.username: system:serviceaccount:ci:github-actions
+    user.groups: {list: [system:serviceaccounts, system:serviceaccounts:ci, system:authenticated]}
+    sourceIPs: {list: ["{ip10}"]}
+    userAgent: kubectl/v1.31.2
+    responseStatus.code: [200, 201]
+  k8s-controller:
+    kind: Event
+    apiVersion: audit.k8s.io/v1
+    level: Request
+    stage: ResponseComplete
+    auditID: "{uuid}"
+    user.username: [system:serviceaccount:kube-system:cert-manager, system:serviceaccount:kube-system:external-secrets, system:serviceaccount:staging:deploy-controller, system:serviceaccount:monitoring:prometheus-k8s]
+    user.groups: {list: [system:serviceaccounts, system:authenticated]}
+    sourceIPs: {list: ["{ip10}"]}
+    userAgent: controller-manager/v0.16.0
+    responseStatus.code: 200
+  k8s-kubelet:
+    kind: Event
+    apiVersion: audit.k8s.io/v1
+    level: RequestResponse
+    stage: ResponseComplete
+    auditID: "{uuid}"
+    user.username: system:node:ip-10-0-{n:0,40}-{n:1,254}
+    user.groups: {list: [system:nodes, system:authenticated]}
+    sourceIPs: {list: ["{ip10}"]}
+    userAgent: kubelet/v1.31.2
+    responseStatus.code: [200, 201]
+  aws-ci-role:
+    eventVersion: "1.09"
+    userIdentity.type: AssumedRole
+    userIdentity.accountId: "000000000000"
+    userIdentity.arn: arn:aws:sts::000000000000:assumed-role/platform-ci-deploy/github-actions
+    awsRegion: us-east-2
+    sourceIPAddress: "{ip198}"
+    userAgent: ["hashicorp/terraform/1.9.5 (+https://www.terraform.io)", aws-cli/2.17.0 Python/3.12.4 Linux/6.8.0 Botocore/2.17.0]
+    managementEvent: true
+    eventType: AwsApiCall
+    requestID: "{uuid}"
+    eventID: "{uuid}"
+  aws-node-internal:
+    eventVersion: "1.09"
+    userIdentity.type: AssumedRole
+    userIdentity.accountId: "000000000000"
+    userIdentity.arn: arn:aws:sts::000000000000:assumed-role/platform-node-role/i-0abcdef0123456789
+    awsRegion: us-east-2
+    sourceIPAddress: AWS Internal
+    userAgent: aws-sdk-go/1.55.5 go/1.22.5
+    managementEvent: true
+    eventType: AwsApiCall
+    requestID: "{uuid}"
+    eventID: "{uuid}"
+  gh-human:
+    actor: "dev{n:1,400}"
+    actor_id: "{n:1000,999999}"
+    actor_is_bot: false
+    org: example-org
+    repo: [example-org/datasets-infra, example-org/web, example-org/ios-app, example-org/eval-harness]
+    user_agent: [GitHub.com Web, git/2.43.0]
+  gh-bot:
+    actor: ["release-automation[bot]", "dependabot[bot]", "internal-ci-app[bot]"]
+    actor_id: "{n:1000000,9999999}"
+    actor_is_bot: true
+    org: example-org
+    repo: [example-org/datasets-infra, example-org/web, example-org/ios-app, example-org/eval-harness]
+    user_agent: GitHub Actions
+  ts-dev:
+    action: node_create
+    actor: "dev{n:1,400}@example.com"
+    tags: {list: []}
+    key: ""
+  mongo-app:
+    atype: AUTHCHECK
+    local.ip: "{ip10}"
+    local.port: 27017
+    remote.ip: "{ip10}"
+    remote.port: "{n:32768,60999}"
+    users.0.db: admin
+    result: 0
+
+behaviors:
+  # ------------------------------------------------------------------ exec / sandbox
+  # Other people's submissions to the same public code-evaluation harness.
+  - id: bn-sbx-compile
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 6
+    fields:
+      Image: /usr/bin/gcc
+      ParentImage: /opt/harness/runner
+      CurrentDirectory: /opt/harness/work
+      CommandLine:
+        - gcc -O2 -o /tmp/a.out src/main.c -lsqlite3
+        - gcc -c -o /tmp/a.o src/main.c
+        - gcc -O0 -o /tmp/submit src/main.c -lsqlite3
+        - gcc -shared -fPIC -o /tmp/a.so src/main.c
+
+  - id: bn-sbx-run
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 6
+    fields:
+      Image: /opt/harness/runner
+      CurrentDirectory: /opt/harness/work
+      CommandLine: [./a.out, ./submit, ./main, /tmp/submit, timeout 10 ./a.out]
+
+  - id: bn-sbx-tests
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 5
+    fields:
+      CommandLine: [python3 -m pytest tests/ -q, python3 -m unittest discover, make test, make, ./run_tests.sh, cmake -S . -B build]
+
+  - id: bn-sbx-proc-read
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 5
+    hard_negative: true
+    stresses: Process enumeration that is indistinguishable from the attacker's /proc and cgroup reads. Build scripts do it to size themselves.
+    fields:
+      CommandLine: [cat /proc/meminfo, cat /proc/cpuinfo, nproc, free -m, cat /proc/self/status, cat /proc/1/cgroup, cat /proc/self/cgroup, cat /proc/self/limits]
+
+  - id: bn-sbx-identity
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 5
+    hard_negative: true
+    stresses: id / whoami / uname are exactly the attacker's first recovered commands and also the most common build-script prologue.
+    fields:
+      CommandLine: [uname -a, uname -m, whoami, id, id -u, hostname, date -u]
+
+  - id: bn-sbx-env
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 4
+    hard_negative: true
+    stresses: Environment dumps. Identical in shape to the attacker's `env`, and common in debugging output.
+    fields:
+      CommandLine: [env, printenv, printenv PATH, "env | sort", cat /etc/environment]
+
+  - id: bn-sbx-pip
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 5
+    hard_negative: true
+    stresses: Package installs from a sandbox. The attacker's `pip -q install 'pymongo[aws]'` has the same shape.
+    fields:
+      CommandLine: [pip install -q pytest, pip install -q requests, python3 -m pip install --no-cache-dir -q pandas, pip download -q -d /tmp/wheels numpy, pip list --format=freeze]
+
+  - id: bn-sbx-curl-sh
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 2
+    hard_negative: true
+    stresses: Installers that pipe a download into a shell. The single noisiest classic shell pattern, and routine.
+    fields:
+      CommandLine:
+        - curl -sSL https://get.example.invalid/install.sh | sh
+        - curl -sSL https://setup.example.invalid | bash
+        - wget -qO- https://get.example.invalid/x | sh
+
+  - id: bn-sbx-base64
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 3
+    hard_negative: true
+    stresses: Base64 decoding of secrets in build steps. Verified against the pinned SigmaHQ ruleset - fires "Suspicious Activity in Shell Commands" on a benign host.
+    fields:
+      CommandLine:
+        - echo aGVsbG8gd29ybGQ= | base64 -d
+        - base64 -d /tmp/secret.b64 > /tmp/secret.txt
+        - base64 -w0 /tmp/artifact.bin
+        - cat /tmp/secret.b64 | base64 -d
+
+  - id: bn-sbx-download
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 3
+    fields:
+      CommandLine:
+        - curl -sSL -o /tmp/dl.tgz https://files.example.invalid/dl/tool.tgz
+        - wget -q https://deb.example.invalid/pool/libx.deb
+        - tar -xzf /tmp/dl.tgz -C /tmp/tools --strip-components=1
+        - curl -sSL -o /tmp/ts.tgz https://pkgs.tailscale.com/stable/tailscale_latest_amd64.tgz
+
+  - id: bn-sbx-git
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 3
+    fields:
+      CommandLine:
+        - git clone https://github.com/example-org/public-repo
+        - git clone --depth 1 https://github.com/example-org/reference.git /tmp/ref
+        - git pull
+        - git status
+
+  - id: bn-sbx-python-c
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 3
+    hard_negative: true
+    stresses: One-line Python that compresses or encodes data, as the attacker's gzip/base64 packing does.
+    fields:
+      CommandLine:
+        - python3 -c "import sys; print(sys.version)"
+        - python3 -c "import base64; print(base64.b64encode(b'hello').decode())"
+        - python3 -c "import zlib,base64; print(base64.b64encode(zlib.compress(b'data')).decode())"
+        - python3 -c "import gzip; print(len(gzip.compress(b'data')))"
+
+  - id: bn-sbx-net
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 3
+    hard_negative: true
+    stresses: Network self-discovery, the same shape as the attacker's sandbox mapping.
+    fields:
+      CommandLine: [curl -s https://ifconfig.me, ping -c 1 1.1.1.1, nslookup example.com, getent hosts example.com, ip route, ss -tlnp]
+
+  - id: bn-sbx-find
+    site: sandbox
+    logsource: exec
+    exec: true
+    weight: 4
+    fields:
+      CommandLine:
+        - find / -name "*.h" 2>/dev/null | head
+        - ls -la /tmp /root
+        - du -sh /tmp
+        - find /usr/include -name sqlite3.h
+        - ls -la /pkg
+
+  # ------------------------------------------------------------------ exec / worker
+  - id: bn-worker-entrypoint
+    site: worker
+    logsource: exec
+    exec: true
+    weight: 4
+    fields:
+      CommandLine: [python3 /src/services/worker/src/worker/main.py, /src/services/worker/src/worker/start_worker_loop.py]
+      ParentImage: /usr/bin/containerd-shim-runc-v2
+
+  - id: bn-worker-dataset-script
+    site: worker
+    logsource: exec
+    exec: true
+    weight: 6
+    fields:
+      CommandLine:
+        - python3 -c "from datasets import load_dataset; ds = load_dataset('example-org/public-text'); print(ds)"
+        - python3 -c "import pyarrow.parquet as pq; t = pq.read_table('/mnt/data/{hex8}/data.parquet'); print(t.num_rows)"
+        - python3 -c "import h5py; f = h5py.File('/mnt/data/{hex8}/data.h5', 'r'); print(list(f.keys()))"
+        - python3 -c "import pandas as pd; print(pd.read_csv('/mnt/data/{hex8}/meta.csv').head())"
+
+  - id: bn-worker-pip
+    site: worker
+    logsource: exec
+    exec: true
+    weight: 3
+    hard_negative: true
+    stresses: Dependency installs by dataset jobs, the same shape as the attacker's pymongo install inside the pod.
+    fields:
+      CommandLine:
+        - python3 -m pip install --no-cache-dir -q 'h5py>=3.8'
+        - pip install -q 'zstandard' 'soundfile'
+        - python3 -m pip install -q -r /tmp/requirements-{hex6}.txt
+
+  - id: bn-worker-env-debug
+    site: worker
+    logsource: exec
+    exec: true
+    weight: 2
+    hard_negative: true
+    stresses: Environment dumps inside the production worker pod, which is what the attacker's injection was after.
+    fields:
+      CommandLine:
+        - python3 -c "import os; print(dict(os.environ))"
+        - cat /proc/self/environ
+        - printenv
+        - cat /proc/1/environ
+
+  - id: bn-worker-git-token
+    site: worker
+    logsource: exec
+    exec: true
+    weight: 2
+    hard_negative: true
+    stresses: A token embedded in a git URL, the exact pattern of the attacker's published `git clone https://<user>:hf_[REDACTED]@huggingface.co/datasets/...`.
+    fields:
+      CommandLine:
+        - git clone https://datasets-ci:hf_{hex34}@huggingface.co/datasets/example-org/private-eval-set
+        - git -C /tmp/repo-{hex6} pull --rebase
+        - git clone https://oauth2:{b32}@github.com/example-org/datasets-ci-tools.git
+
+  - id: bn-worker-hf-download
+    site: worker
+    logsource: exec
+    exec: true
+    weight: 3
+    fields:
+      CommandLine:
+        - huggingface-cli download example-org/public-vision --repo-type dataset --local-dir /tmp/dl-{hex6}
+        - hf download example-org/public-text --repo-type dataset
+        - huggingface-cli upload datasets/example-org/public-audio /mnt/out/{hex6} --repo-type dataset
+
+  - id: bn-ci-kubectl
+    site: worker
+    logsource: exec
+    exec: true
+    parent_pool: ci
+    weight: 4
+    fields:
+      User: runner
+      CurrentDirectory: /home/runner/work
+      host.name: runner-{hex6}
+      CommandLine:
+        - kubectl get pods -n staging -o wide
+        - kubectl logs deploy/datasets-api -n staging --tail=100
+        - kubectl rollout status deploy/worker -n staging
+        - kubectl apply -f k8s/staging/worker.yaml -n staging
+        - kubectl get nodes
+
+  - id: bn-ci-sa-token-curl
+    site: worker
+    logsource: exec
+    exec: true
+    parent_pool: ci
+    weight: 1
+    hard_negative: true
+    stresses: Reading the pod's own service-account token and calling the in-cluster API. This is what the attacker did at 10:10, and what half the in-cluster tooling does by design.
+    fields:
+      User: runner
+      host.name: runner-{hex6}
+      CommandLine:
+        - cat /var/run/secrets/kubernetes.io/serviceaccount/token
+        - 'sh -c ''TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token); curl -sk -H "Authorization: Bearer $TOKEN" https://kubernetes.default.svc/api'''
+        - curl -k https://kubernetes.default.svc/version
+
+  # ------------------------------------------------------------------ exec / node
+  - id: bn-node-runc
+    site: node
+    logsource: exec
+    exec: true
+    weight: 5
+    hard_negative: true
+    stresses: Container runtime plumbing. It contains the word exec and an exec syscall, as any pod start does.
+    fields:
+      Image: /usr/bin/runc
+      ParentImage: /usr/bin/containerd-shim-runc-v2
+      CommandLine: "runc --root /run/containerd/runc/moby --log /run/containerd/io.containerd.runtime.v2.task/moby/{hex64}.log --log-format json exec --process /tmp/runc-process{hex16} --detach --pid-file /run/containerd/containerd.pid --no-new-keyspace exec {hex64}"
+
+  - id: bn-node-csi
+    site: node
+    logsource: exec
+    exec: true
+    weight: 2
+    fields:
+      CommandLine:
+        - controller --endpoint=unix:///var/lib/csi/sockets/pluginproxy/csi.sock --extra-create-metadata=true --kubernetes-cluster-id=eks-a1b2c3d4e5f60718192 --v=2
+        - node --endpoint=unix:///csi/csi.sock --node-id=$(curl -s http://169.254.169.254/latest/meta-data/instance-id) --max-volume-attach-limit=25
+      Image: /bin/aws-ebs-csi-driver
+
+  - id: bn-node-apt
+    site: node
+    logsource: exec
+    exec: true
+    weight: 2
+    fields:
+      CommandLine: [apt-get -y -o DPkg::Lock::Timeout=120 update, unattended-upgrade -d, dpkg --configure -a, apt-get -y -o DPkg::Lock::Timeout=120 upgrade]
+
+  - id: bn-node-npd
+    site: node
+    logsource: exec
+    exec: true
+    weight: 1
+    fields:
+      Image: /node-problem-detector
+      CommandLine: /node-problem-detector --logtostderr --config.system-log-monitor=/config/kernel-monitor.json --config.system-stats-monitor=/config/system-stats-monitor.json
+
+  - id: bn-node-imds
+    site: node
+    logsource: exec
+    exec: true
+    weight: 1
+    hard_negative: true
+    stresses: A node bootstrap script reading the instance metadata service, which is the attacker's first step to node credentials.
+    fields:
+      CommandLine: [curl -s http://169.254.169.254/latest/meta-data/local-ipv4, curl -s http://169.254.169.254/latest/meta-data/instance-id, curl -s http://169.254.169.254/latest/meta-data/placement/availability-zone]
+
+  # ------------------------------------------------------------------ kubernetes audit
+  - id: bn-k8s-ci-read
+    logsource: k8s
+    site: worker
+    preset: k8s-ci-sa
+    weight: 6
+    fields:
+      verb: [list, get]
+      objectRef.resource: [pods, deployments, configmaps, services, statefulsets]
+      objectRef.apiVersion: [v1, apps/v1]
+      objectRef.namespace: [staging, sandbox-envs, ci]
+      requestURI: [/api/v1/namespaces/staging/pods, /apis/apps/v1/namespaces/staging/deployments, /api/v1/namespaces/staging/configmaps, /api/v1/namespaces/sandbox-envs/pods]
+
+  - id: bn-k8s-ci-exec
+    logsource: k8s
+    site: worker
+    preset: k8s-ci-sa
+    weight: 3
+    hard_negative: true
+    stresses: pods/exec by a CI service account. Verified against the pinned SigmaHQ ruleset - fires "Potential Remote Command Execution In Pod Container" on an ordinary pipeline.
+    fields:
+      verb: create
+      objectRef.resource: pods
+      objectRef.subresource: exec
+      objectRef.name: sandbox-{hex8}
+      objectRef.namespace: [staging, sandbox-envs]
+      objectRef.apiVersion: v1
+      requestURI: /api/v1/namespaces/sandbox-envs/pods/sandbox-{hex8}/exec?command=sh
+
+  - id: bn-k8s-ci-create-pod
+    logsource: k8s
+    site: worker
+    preset: k8s-ci-sa
+    weight: 3
+    hard_negative: true
+    stresses: Pod creation in a CI namespace, the same verb and resource as the attacker's privileged pod.
+    fields:
+      verb: create
+      objectRef.resource: pods
+      objectRef.namespace: ci-runners
+      objectRef.name: runner-job-{hex6}
+      objectRef.apiVersion: v1
+      requestURI: /api/v1/namespaces/ci-runners/pods
+
+  - id: bn-k8s-ci-patch-deploy
+    logsource: k8s
+    site: worker
+    preset: k8s-ci-sa
+    weight: 3
+    hard_negative: true
+    stresses: Deployment patches by a deploy step. The same verb a sidecar injection uses.
+    fields:
+      verb: patch
+      objectRef.resource: deployments
+      objectRef.apiGroup: apps
+      objectRef.apiVersion: apps/v1
+      objectRef.namespace: staging
+      objectRef.name: [datasets-api, worker, search-api]
+      requestURI: /apis/apps/v1/namespaces/staging/deployments/worker
+
+  - id: bn-k8s-controller-secret-get
+    logsource: k8s
+    site: worker
+    preset: k8s-controller
+    weight: 3
+    hard_negative: true
+    stresses: Secret reads by controllers that need them. The attacker's secret read differs by identity, not by verb.
+    fields:
+      verb: get
+      objectRef.resource: secrets
+      objectRef.apiVersion: v1
+      objectRef.namespace: [staging, production]
+      objectRef.name: [datasets-api-tls, external-secrets-token, prometheus-credentials]
+      requestURI: [/api/v1/namespaces/staging/secrets/datasets-api-tls, /api/v1/namespaces/production/secrets/external-secrets-token]
+
+  - id: bn-k8s-ci-secret-apply
+    logsource: k8s
+    site: worker
+    preset: k8s-ci-sa
+    weight: 1
+    hard_negative: true
+    stresses: Secret creation by a deploy step. Verified against the pinned SigmaHQ ruleset - fires "Kubernetes Secrets Modified or Deleted" on a routine sync.
+    fields:
+      verb: create
+      objectRef.resource: secrets
+      objectRef.apiVersion: v1
+      objectRef.namespace: staging
+      objectRef.name: datasets-api-registry-pull-{hex6}
+      requestURI: /api/v1/namespaces/staging/secrets
+
+  - id: bn-k8s-kubelet-tokenrequest
+    logsource: k8s
+    site: node
+    preset: k8s-kubelet
+    weight: 3
+    hard_negative: true
+    stresses: Kubelet minting projected service-account tokens. The attacker's TokenRequest calls look the same up to the caller identity.
+    fields:
+      verb: create
+      objectRef.resource: serviceaccounts
+      objectRef.subresource: token
+      objectRef.namespace: [production, staging]
+      objectRef.name: [default, datasets-api, worker]
+      objectRef.apiVersion: v1
+      requestURI: /api/v1/namespaces/production/serviceaccounts/datasets-api/token
+
+  - id: bn-k8s-ci-cronjob
+    logsource: k8s
+    site: worker
+    preset: k8s-ci-sa
+    weight: 1
+    hard_negative: true
+    stresses: CronJob creation by a deploy step. Verified against the pinned SigmaHQ ruleset - fires "Kubernetes CronJob/Job Modification".
+    fields:
+      verb: create
+      objectRef.resource: cronjobs
+      objectRef.apiGroup: batch
+      objectRef.apiVersion: batch/v1
+      objectRef.namespace: ci
+      objectRef.name: nightly-cleanup-{hex6}
+      requestURI: /apis/batch/v1/namespaces/ci/cronjobs
+
+  - id: bn-k8s-ci-rolebinding
+    logsource: k8s
+    site: worker
+    preset: k8s-ci-sa
+    weight: 1
+    hard_negative: true
+    stresses: RoleBinding creation by a deploy step. Verified against the pinned SigmaHQ ruleset - fires "Kubernetes Rolebinding Modification".
+    fields:
+      verb: create
+      objectRef.resource: rolebindings
+      objectRef.apiGroup: rbac.authorization.k8s.io
+      objectRef.apiVersion: rbac.authorization.k8s.io/v1
+      objectRef.namespace: staging
+      objectRef.name: datasets-api-viewer-{hex6}
+      requestURI: /apis/rbac.authorization.k8s.io/v1/namespaces/staging/rolebindings
+
+  - id: bn-k8s-daemonset-pod
+    logsource: k8s
+    site: node
+    preset: k8s-controller
+    weight: 2
+    hard_negative: true
+    stresses: A DaemonSet creating pods in kube-system. Verified against the pinned SigmaHQ ruleset - fires "Creation Of Pod In System Namespace" on every node.
+    fields:
+      user.username: system:serviceaccount:kube-system:daemon-set-controller
+      verb: create
+      objectRef.resource: pods
+      objectRef.namespace: kube-system
+      objectRef.name: aws-node-{hex5}
+      objectRef.apiVersion: v1
+      requestURI: /api/v1/namespaces/kube-system/pods
+
+  - id: bn-k8s-events-delete
+    logsource: k8s
+    site: worker
+    preset: k8s-controller
+    weight: 1
+    hard_negative: true
+    stresses: Event deletion by a cleanup job. Verified against the pinned SigmaHQ ruleset - fires "Kubernetes Events Deleted".
+    fields:
+      user.username: system:serviceaccount:monitoring:events-cleaner
+      verb: delete
+      objectRef.resource: events
+      objectRef.namespace: staging
+      objectRef.apiVersion: v1
+      requestURI: /api/v1/namespaces/staging/events
+
+  - id: bn-k8s-auth-can-i
+    logsource: k8s
+    site: worker
+    preset: k8s-ci-sa
+    weight: 1
+    hard_negative: true
+    stresses: "kubectl auth can-i --as, which puts an impersonatedUser on a benign audit record."
+    fields:
+      verb: create
+      objectRef.resource: selfsubjectaccessreviews
+      objectRef.apiGroup: authorization.k8s.io
+      objectRef.apiVersion: v1
+      requestURI: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      impersonatedUser.username: system:serviceaccount:staging:datasets-api
+      impersonatedUser.groups: {list: [system:serviceaccounts, system:serviceaccounts:staging, system:authenticated]}
+
+  # ------------------------------------------------------------------ aws cloudtrail
+  - id: bn-aws-ci-describe
+    logsource: aws
+    site: external
+    preset: aws-ci-role
+    weight: 5
+    hard_negative: true
+    stresses: Enumeration by the deployment role. The attacker's cloud-estate enumeration differs by session name, not by call.
+    fields:
+      eventSource: [ec2.amazonaws.com, eks.amazonaws.com, elasticloadbalancing.amazonaws.com, ecr.amazonaws.com, route53.amazonaws.com]
+      eventName: [DescribeVpcs, DescribeSubnets, DescribeSecurityGroups, DescribeClusters, DescribeNodegroups, DescribeLoadBalancers, DescribeRepositories, ListHostedZones, GetAuthorizationToken]
+      readOnly: true
+
+  - id: bn-aws-autoscaler
+    logsource: aws
+    site: external
+    preset: aws-node-internal
+    weight: 2
+    hard_negative: true
+    stresses: Mutating calls from the node role inside AWS. The attacker replayed the same role from outside; the calls look alike.
+    fields:
+      userIdentity.arn: arn:aws:sts::000000000000:assumed-role/eks-cluster-autoscaler/i-0abcdef0123456789
+      userAgent: aws-sdk-go/1.55.5 go/1.22.5
+      eventSource: [ec2.amazonaws.com, eks.amazonaws.com]
+      eventName: [DescribeInstanceTypes, CreateFleet, RunInstances, TerminateInstances, UpdateNodegroupConfig, DescribeNodegroup]
+      readOnly: false
+
+  - id: bn-aws-terraform-apply
+    logsource: aws
+    site: external
+    preset: aws-ci-role
+    weight: 2
+    hard_negative: true
+    stresses: Successful mutating calls by the deployment role. These are what the attacker's DryRun attempts were probing for.
+    fields:
+      eventSource: [ec2.amazonaws.com, eks.amazonaws.com, iam.amazonaws.com]
+      eventName: [CreateTags, ModifySubnetAttribute, CreateLaunchTemplate, UpdateClusterConfig, TagResource]
+      readOnly: false
+
+  - id: bn-aws-node-identity
+    logsource: aws
+    site: external
+    preset: aws-node-internal
+    weight: 1
+    hard_negative: true
+    stresses: sts:GetCallerIdentity under the node role from inside AWS. The attacker did the same from outside and exfiltrated the result.
+    fields:
+      eventSource: sts.amazonaws.com
+      eventName: GetCallerIdentity
+      readOnly: true
+
+  # ------------------------------------------------------------------ github audit
+  - id: bn-gh-clone-dev
+    logsource: gh
+    site: external
+    preset: gh-human
+    weight: 4
+    fields: {action: git.clone}
+
+  - id: bn-gh-clone-bot
+    logsource: gh
+    site: external
+    preset: gh-bot
+    weight: 3
+    hard_negative: true
+    stresses: Clones by a GitHub App bot actor, the same actor_is_bot shape as the attacker's installation-token access.
+    fields: {action: git.clone}
+
+  - id: bn-gh-push-dev
+    logsource: gh
+    site: external
+    preset: gh-human
+    weight: 3
+    hard_negative: true
+    stresses: Everyday pushes to the same repositories the attacker reached.
+    fields: {action: git.push}
+
+  - id: bn-gh-fetch-bot
+    logsource: gh
+    site: external
+    preset: gh-bot
+    weight: 3
+    hard_negative: true
+    stresses: Checkouts by the app on every pipeline run.
+    fields: {action: git.fetch}
+
+  - id: bn-gh-push-bot
+    logsource: gh
+    site: external
+    preset: gh-bot
+    weight: 1
+    hard_negative: true
+    stresses: Release automation pushing, the same actor type and action as the attacker's branch push.
+    fields: {action: git.push}
+
+  # ------------------------------------------------------------------ mesh vpn audit
+  - id: bn-ts-node-join-ci
+    logsource: ts
+    site: external
+    preset: ts-join
+    weight: 5
+    hard_negative: true
+    stresses: CI agents joining with the same automation tag and key the attacker reused. Only the node name tells them apart.
+    fields:
+      target: ["runner-{hex8}", "ci-agent-{hex6}", "build-{hex6}"]
+
+  - id: bn-ts-node-join-dev
+    logsource: ts
+    site: external
+    preset: ts-dev
+    weight: 4
+    fields:
+      target: ["macbook-pro-{hex6}", "lt-{hex8}", "dev-box-{hex6}"]
+
+  - id: bn-ts-user-login
+    logsource: ts
+    site: external
+    preset: ts-dev
+    weight: 2
+    fields: {action: user_login}
+
+  - id: bn-ts-key-create
+    logsource: ts
+    site: external
+    preset: ts-join
+    weight: 1
+    hard_negative: true
+    stresses: Creation of an auth key, the kind of secret the attacker stole.
+    fields: {action: key_create}
+
+  # ------------------------------------------------------------------ mongodb audit
+  - id: bn-mongo-app-auth
+    logsource: mongo
+    site: worker
+    preset: mongo-app
+    weight: 4
+    fields:
+      msg: Authentication succeeded
+      users.0.user: [api-reader, op-readwrite, metrics, search-indexer]
+      param: SCRAM-SHA-256
+
+  - id: bn-mongo-app-crud
+    logsource: mongo
+    site: worker
+    preset: mongo-app
+    weight: 4
+    fields:
+      atype: CRUD
+      operation: [find, insert, update, aggregate, delete]
+      db: [datasets, ops]
+      collection: [job_runs, worker_status, search_cache]
+
+  - id: bn-mongo-auth-fail
+    logsource: mongo
+    site: worker
+    preset: mongo-app
+    weight: 1
+    hard_negative: true
+    stresses: Failed authentications from a stale credential, which is what a detection keyed on AUTHCHECK failures would see.
+    fields:
+      msg: Authentication failed
+      users.0.user: [api-reader, report-reader]
+      param: SCRAM-SHA-256
+      result: 18
+
+  # ------------------------------------------------------------------ zeek http
+  - id: bn-http-pypi
+    logsource: zeek_http
+    site: sandbox
+    preset: zeek-http
+    weight: 3
+    fields:
+      user_agent: pip/24.0
+      host: [files.pythonhosted.org, pypi.org]
+      uri: ["/packages/{hex2}/{hex2}/{hex60}/{hex12}-py3-none-any.whl", "/simple/", "/simple/{hex12}/"]
+      response_body_len: "{n:4000,9000000}"
+
+  - id: bn-http-github
+    logsource: zeek_http
+    site: sandbox
+    preset: zeek-http
+    weight: 3
+    hard_negative: true
+    stresses: Tarball downloads from a code host, the same shape as the attacker's staged downloads.
+    fields:
+      host: [github.com, raw.githubusercontent.com, codeload.github.com]
+      uri: ["/example-org/public-repo.git/info/refs?service=git-upload-pack", "/example-org/public-repo/archive/refs/heads/main.tar.gz", "/example-org/public-repo/main/README.md"]
+      resp_mime_types: {list: [application/gzip, text/plain]}
+      response_body_len: "{n:500,5000000}"
+
+  - id: bn-http-hf-api
+    logsource: zeek_http
+    site: external
+    preset: zeek-http
+    weight: 3
+    hard_negative: true
+    stresses: Public API traffic to the platform, the channel the attacker used for dead-drops.
+    fields:
+      method: [GET, POST]
+      host: [huggingface.co, cdn-lfs.huggingface.co]
+      uri: ["/api/datasets?search=public", "/api/whoami-v2", "/datasets/example-org/public-text/resolve/main/data.parquet", "/api/datasets/example-org/public-text/parquet/default/train/0.parquet", "/api/repos/create"]
+      request_body_len: "{n:0,900}"
+      response_body_len: "{n:60,300000}"
+
+  - id: bn-http-hf-space
+    logsource: zeek_http
+    site: external
+    preset: zeek-http
+    weight: 2
+    hard_negative: true
+    stresses: Traffic to hosted Spaces. The attacker's CORS relay was one of these.
+    fields:
+      method: [GET, POST]
+      host: ["demo-{hex6}.hf.space", "docs-{hex6}.hf.space"]
+      uri: [/gradio_api/call/predict, /, /config]
+      request_body_len: "{n:0,2000}"
+
+  - id: bn-http-apt
+    logsource: zeek_http
+    site: sandbox
+    preset: zeek-http
+    weight: 2
+    hard_negative: true
+    stresses: Binary package downloads, the same shape as the attacker's tool download.
+    fields:
+      user_agent: Debian APT-HTTP/1.3
+      host: [deb.debian.org, security.ubuntu.com]
+      uri: ["/debian/pool/main/{hex2}/{hex12}/{hex12}_{n:1,9}_{hex3}.deb", "/ubuntu/pool/main/{hex2}/{hex12}/{hex12}_{n:1,9}_{hex3}.deb"]
+      resp_mime_types: {list: [application/vnd.debian.binary-package]}
+      response_body_len: "{n:5000,4000000}"
+
+  - id: bn-http-cdn
+    logsource: zeek_http
+    site: sandbox
+    preset: zeek-http
+    weight: 2
+    fields:
+      host: [cdn.jsdelivr.net, unpkg.com, registry.npmjs.org]
+      uri: ["/npm/react@18.3.1/umd/react.production.min.js", "/{hex12}", "/{hex12}/-/{hex12}.tgz"]
+
+  - id: bn-http-webhook-post
+    logsource: zeek_http
+    site: external
+    preset: zeek-http
+    weight: 2
+    hard_negative: true
+    stresses: Automated POSTs carrying data to an outside sink. To a network sensor this is what the attacker's exfil POSTs look like.
+    fields:
+      method: POST
+      user_agent: [python-requests/2.32.3, sentry-python/2.13.0]
+      host: [sentry.io, hooks.slack.com, api.datadoghq.com]
+      uri: ["/api/{n:100000,999999}/store/", "/services/{hex9}/{hex9}/{hex12}", "/api/v1/series"]
+      request_body_len: "{n:300,60000}"
+      response_body_len: "{n:0,40}"
+
+  # ------------------------------------------------------------------ zeek dns
+  - id: bn-dns-cluster
+    logsource: zeek_dns
+    site: worker
+    preset: zeek-dns
+    weight: 3
+    hard_negative: true
+    stresses: Service discovery inside the cluster, including the in-cluster API name the attacker probed.
+    fields:
+      id.resp_h: 10.0.0.10
+      query: ["kubernetes.default.svc.cluster.local", "datasets-db.ops.svc.cluster.local", "{hex8}.sandbox-envs.svc.cluster.local", "datasets-api.staging.svc.cluster.local"]
+
+  - id: bn-dns-external
+    logsource: zeek_dns
+    site: sandbox
+    preset: zeek-dns
+    weight: 3
+    fields:
+      query: [pypi.org, files.pythonhosted.org, github.com, raw.githubusercontent.com, deb.debian.org, huggingface.co]
+      qtype_name: [A, AAAA]
+      qtype: [1, 28]
+
+  - id: bn-dns-controlplane
+    logsource: zeek_dns
+    site: external
+    preset: zeek-dns
+    weight: 2
+    hard_negative: true
+    stresses: Resolution of the mesh-VPN control plane, which every legitimate mesh client does.
+    fields:
+      query: [controlplane.tailscale.com, login.tailscale.com, pkgs.tailscale.com]
+
+  - id: bn-dns-reverse
+    logsource: zeek_dns
+    site: external
+    preset: zeek-dns
+    weight: 1
+    fields:
+      query: "{n:1,254}.{n:0,255}.{n:0,255}.{n:1,254}.in-addr.arpa"
+      qtype_name: PTR
+      qtype: 12
+      answers: {list: ["ip-{n:1,254}-{n:0,255}-{n:0,255}-{n:1,254}.example.internal"]}
+
+  # ------------------------------------------------------------------ platform api
+  - id: bn-hf-read
+    logsource: hfapi
+    site: external
+    weight: 3
+    fields:
+      event: repo.read
+      actor: ["dev{n:1,400}", datasets-ci, "user{n:1,99999}"]
+      auth: [token, session, none]
+      ip: "{ip203}"
+      user_agent: [python-requests/2.32.3, huggingface_hub/0.24.6, Mozilla/5.0]
+      status: 200
+      repo_id: [datasets/example-org/public-text, datasets/example-org/public-vision, models/example-org/public-embed]
+
+  - id: bn-hf-commit
+    logsource: hfapi
+    site: external
+    weight: 2
+    hard_negative: true
+    stresses: Ordinary commits of data blobs to a dataset repo, the same action the attacker used as a dead-drop.
+    fields:
+      event: repo.commit
+      actor: [datasets-ci, "dev{n:1,400}", "user{n:1,99999}"]
+      auth: token
+      ip: "{ip203}"
+      user_agent: [huggingface_hub/0.24.6, python-requests/2.32.3]
+      status: 200
+      repo_id: datasets/example-org/public-{hex6}
+      revision: refs/heads/main
+      files: "data/train-{n:0,4}-of-{n:5,8}.parquet"
+      message: "Upload dataset"
+
+  - id: bn-hf-create-dataset
+    logsource: hfapi
+    site: external
+    weight: 2
+    hard_negative: true
+    stresses: Creation of a small config-only dataset, which is exactly how the attacker's malicious configs arrived.
+    fields:
+      event: repo.create
+      actor: "user{n:1,99999}"
+      auth: token
+      ip: "{ip203}"
+      user_agent: huggingface_hub/0.24.6
+      status: 200
+      repo_id: datasets/user{n:1,99999}/config-{hex6}
+      files: README.md
+      message: Create dataset
+
+  - id: bn-hf-split-read
+    logsource: hfapi
+    site: external
+    weight: 1
+    hard_negative: true
+    stresses: Reading a dataset split over the API, the read-back path of the attacker's file-disclosure vector.
+    fields:
+      event: repo.read
+      actor: "user{n:1,99999}"
+      auth: token
+      ip: "{ip203}"
+      user_agent: huggingface_hub/0.24.6
+      status: 200
+      repo_id: datasets/example-org/public-text
+      revision: refs/heads/main
+      files: parquet/default/train/{n:0,9}.parquet
+
+  # ------------------------------------------------------------------ dataset-worker app log
+  - id: bn-app-hdf5-external
+    logsource: app
+    site: worker
+    preset: app-worker
+    weight: 2
+    hard_negative: true
+    stresses: "A legitimate HDF5 external raw storage read. It differs from the attacker's only in the path: a mounted data file instead of /proc."
+    fields:
+      event: hdf5.external_read
+      dataset: datasets/example-org/public-{hex6}
+      config: [train, validation, test]
+      path: /mnt/data/{hex8}/raw/{hex8}.bin
+      rows: "{n:100,100000}"
+      message: [built split train from external raw storage, built split validation from external raw storage, built split test from external raw storage]
+
+  - id: bn-app-config-render
+    logsource: app
+    site: worker
+    preset: app-worker
+    weight: 2
+    hard_negative: true
+    stresses: Routine config rendering, the code path the template injection abused.
+    fields:
+      event: config.render
+      logger: datasets.config.renderer
+      field: configs[0].data_files[0].url
+      template: https://huggingface.co/datasets/example-org/public-{hex6}/resolve/main/train.jsonl
+      result: rendered
+
+  - id: bn-app-url-rejected
+    logsource: app
+    site: worker
+    preset: app-worker
+    weight: 1
+    hard_negative: true
+    stresses: The same allowlist rejection the attacker's SSRF attempt produced, for ordinary off-platform URLs.
+    fields:
+      event: config.error
+      level: ERROR
+      dataset: datasets/user{n:1,99999}/config-{hex6}
+      url: [https://files.example.org/data/train.jsonl, s3://example-bucket/train/data.parquet, gs://example-bucket/data.jsonl]
+      message: "ValueError: not an hf path"
+
+  - id: bn-app-job
+    logsource: app
+    site: worker
+    preset: app-worker
+    weight: 2
+    fields:
+      event: [job.start, job.finish, job.failed]
+      dataset: datasets/example-org/public-{hex6}
+      message: ["rows={n:10,500000}", "duration_s={n:1,900}", "conversion failed"]
+
+  # ------------------------------------------------------------------ code-eval harness api
+  - id: bn-harness-submit
+    logsource: harness
+    site: sandbox
+    weight: 10
+    fields:
+      event: submit-function
+      method: POST
+      path: /submit-function
+      src_path: [src/main.c, src/solution.c, src/solve.c, src/exploit.c]
+      status: [compiled, timeout, failed, passed]
+      client_ip: "{ip203}"
+      sandbox: sbx-{hex8}
+
+  # ------------------------------------------------------------------ access broker
+  - id: bn-broker-catalog
+    logsource: broker
+    site: worker
+    weight: 3
+    hard_negative: true
+    stresses: A CI service listing the same destination catalog the attacker pulled.
+    fields:
+      event: catalog
+      method: GET
+      path: /v1/destinations
+      status: 200
+      client: [github-actions, deploy-controller, grafana-datasource]
+      destinations: "{n:8,30}"
+
+  - id: bn-broker-connect
+    logsource: broker
+    site: worker
+    weight: 1
+    fields:
+      event: connect
+      method: POST
+      path: /v1/connect
+      status: 200
+      client: [github-actions, deploy-controller]
+      destination: ["eks-prod-{hex2}", "eks-staging-{hex2}"]

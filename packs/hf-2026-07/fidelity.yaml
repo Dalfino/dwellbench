@@ -45,3 +45,13 @@ claims:
   - id: mean-interval
     check: mean_interval
     within: [22.0, 26.0]           # attack-stream span / n (source metric: 22.04 s)
+  # v0.2: content claims. These pin what the stream says happened, not only
+  # how many events it holds.
+  - id: dated-keypoints
+    check: keypoints              # every dated event exactly once, at its published time
+  - id: impact-ladder
+    check: ladder                 # each rung first seen at its published time, in order
+  - id: time-gates
+    check: gates                  # no fill event before its documented start
+  - id: provenance
+    check: provenance             # verbatim | modeled on attack rows, synthetic on benign

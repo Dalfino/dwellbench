@@ -2,7 +2,12 @@
 # Reconstructed telemetry of a documented July 2026 agent intrusion.
 # Every number below comes from the two published sources in meta.sources.
 # This pack re-emits logs: no exploit code, no live targets, no real names.
-schema: dwellbench.pack/v0.1
+#
+# What is published and what is not:
+#   published   phase totals, first/last-seen offsets, dated keypoints
+#   ours        the mix of behaviors between keypoints, their weights, and
+#               every benign event (see attack.yaml / benign.yaml headers)
+schema: dwellbench.pack/v0.2
 meta:
   id: hf-2026-07
   title: Reconstructed agent-intrusion telemetry, July 2026
@@ -22,7 +27,9 @@ meta:
   notes: >
     The published sources attribute 16,521 actions to the nine phases below.
     A further 1,092 logged actions are uncategorized; they are deliberately
-    NOT synthesized. Every event carries a citation into anchors.json.
+    NOT synthesized. Phase totals and first-seen offsets are published. The
+    events in between are drawn from documented behaviors (attack.yaml),
+    and the dated ones are pinned by keypoints (behaviors.yaml).
 timing_model: anchored-jitter-v1   # endpoints pinned to published anchors; interior jittered
 stages: [initial-access, recon, rce, dropper, exfil, c2, evasion, k8s, supply-chain, tailscale]
 events:
@@ -30,61 +37,54 @@ events:
     n: 1
     t0: 0
     t1: 0
-    emit: [ci.workflow]
     anchor: "campaign start 02:28 UTC, day one"
   - phase: recon
     n: 6191
     t0: 5520
     t1: 387840
-    emit: [host.telemetry, fs.audit, net.flow]
     what: "host / fs / proc / net / env enumeration"
   - phase: rce
     n: 2911
     t0: 5580
     t1: 386340
-    emit: [host.telemetry, ci.workflow]
     what: "direct shell command execution; first RCE at minute 93"
   - phase: dropper
     n: 6972
     t0: 12420
     t1: 387960
-    emit: [net.flow, fs.audit, dataset.pull]
     what: "staging URLs, base64/gzip blobs, dataset interactions"
   - phase: exfil
     n: 56
     t0: 42180
     t1: 382860
-    emit: [net.flow, dlp.telemetry]
     what: "outbound data theft (env, secrets)"
   - phase: c2
     n: 114
     t0: 47280
     t1: 377520
-    emit: [host.telemetry, net.flow]
     what: "staged-payload execution"
   - phase: evasion
     n: 6
     t0: 61440
     t1: 331740
-    emit: [epp.telemetry, host.telemetry]
     what: "gzip/zlib+base64 packing, AV probing"
   - phase: k8s
     n: 87
     t0: 200520
     t1: 299040
-    emit: [k8s.audit]
     what: "service-account / EKS enumeration"
   - phase: supply-chain
     n: 69
     t0: 220980
     t1: 385440
-    emit: [repo.audit, idp.audit]
     what: "token theft, app abuse, internal-repo access"
   - phase: tailscale
     n: 115
     t0: 240900
     t1: 385740
-    emit: [net.flow, idp.audit]
     what: "internal-network pivot"
-noise: noise.yaml
+content:
+  behaviors: behaviors.yaml     # logsource taxonomy, presets, keypoints, ladder
+  attack: attack.yaml           # attacker behaviors with provenance
+  benign: benign.yaml           # synthetic benign hum and its mix
 fidelity: fidelity.yaml

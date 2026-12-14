@@ -1,10 +1,10 @@
 {
-  "$id": "dwellbench.pack/v0.1",
+  "$id": "dwellbench.pack/v0.2",
   "title": "dwellbench scenario pack",
   "type": "object",
-  "required": ["schema", "meta", "timing_model", "stages", "events"],
+  "required": ["schema", "meta", "timing_model", "stages", "events", "content"],
   "properties": {
-    "schema": { "const": "dwellbench.pack/v0.1" },
+    "schema": { "const": "dwellbench.pack/v0.2" },
     "timing_model": { "type": "string" },
     "meta": {
       "type": "object",
@@ -31,19 +31,26 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["phase", "n", "t0", "t1", "emit"],
+        "required": ["phase", "n", "t0", "t1"],
         "properties": {
           "phase": { "type": "string" },
           "n": { "type": "integer", "minimum": 1 },
           "t0": { "type": "integer", "minimum": 0 },
           "t1": { "type": "integer", "minimum": 0 },
-          "emit": { "type": "array", "minItems": 1, "items": { "type": "string" } },
           "anchor": { "type": "string" },
           "what": { "type": "string" }
         }
       }
     },
-    "noise": { "type": "string" },
+    "content": {
+      "type": "object",
+      "required": ["behaviors", "attack", "benign"],
+      "properties": {
+        "behaviors": { "type": "string" },
+        "attack": { "type": "string" },
+        "benign": { "type": "string" }
+      }
+    },
     "fidelity": { "type": "string" }
   }
 }

@@ -11,11 +11,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pyyaml pytest jsonschema
-      - name: golden streams, fidelity and scoring
+      - name: golden streams, fidelity, scoring, adapter units
         run: pytest -q
       - name: CLI emit + fidelity gate (the CI gate itself)
         run: |
           python -m engine.emitter --pack packs/hf-2026-07 --seed 11 --out runs/stream.jsonl
           python -m engine.fidelity --pack packs/hf-2026-07 --stream runs/stream.jsonl
-      - name: demo loop end to end
+      - name: offline demo loop end to end
         run: sh demo.sh
+      # The real-stack row (demo-sigma.sh) needs a sigma-cli venv and the
+      # pinned SigmaHQ checkout; CI stays offline. The published scorecards
+      # pin their ruleset commit and are reproducible with demo-sigma.sh.

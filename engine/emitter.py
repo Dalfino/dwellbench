@@ -1,11 +1,32 @@
 """Emit a scenario pack as timestamped telemetry (JSONL).
 
 True-rate by default: event timestamps preserve the published campaign
-tempo (t in seconds from window start). No sleeping happens unless
---realtime is passed; replaying 4.5 days of telemetry should never cost
-4.5 days. --speed compresses the timestamps instead.
+tempo (t in seconds from window start). No sleeping happens; replaying
+4.5 days of telemetry should never cost 4.5 days. --speed compresses the
+timestamps instead.
 
-Determinism: the same --seed reproduces the output byte for byte.
+Determinism: the same --seed reproduces the output byte for byte. Attack
+events draw from random.Random(seed), benign events from
+random.Random(seed + 1), so switching the benign floor off leaves every
+attack event unchanged.
+
+Stream row (dwellbench stream v0.2):
+
+    seq        position in the full stream
+    ts         wall-clock timestamp
+    t          seconds from window start
+    kind       attack | benign
+    phase      attacker phase, or "benign"
+    behavior   id of the behavior that produced the body
+    prov       verbatim | modeled (attack); synthetic (benign)
+    site       sandbox | worker | node | external
+    logsource  key into behaviors.yaml `logsources`
+    anchor     keypoint id for a dated event, else null
+    rung       impact-ladder rung this event demonstrates, else null
+    body       telemetry fields only - all a defense adapter receives
+
+Everything except `body` is ground truth. Adapters must strip it before
+matching; the scorer joins on `seq`.
 """
 
 from __future__ import annotations
@@ -15,24 +36,44 @@ import hashlib
 import json
 import random
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
 
-from engine.loglines import TECHNIQUES, make_body
+from engine.behaviors import (PROV_BENIGN, Content, choose_weighted, render)
 from engine.timing import distribute
 
-NOISE_PHASE = "benign"
+SCHEMA = "dwellbench.pack/v0.2"
+BENIGN = "benign"
+LABEL_FIELDS = ("seq", "ts", "t", "kind", "phase", "behavior", "prov", "site",
+                "logsource", "anchor", "rung")
+CONTENT_FILES = ("behaviors", "attack", "benign")
+
+
+class PackError(Exception):
+    """A pack that does not load: wrong schema, a broken event group, or
+    content that fails its cross-reference check."""
+
+
+def window_start(pack: dict) -> datetime:
+    return datetime.fromisoformat(pack["meta"]["window"]["start"]
+                                  .replace("Z", "+00:00"))
 
 
 def load_pack(pack_dir: Path) -> dict:
+    pack_dir = Path(pack_dir)
     pack = yaml.safe_load((pack_dir / "scenario.yaml").read_text(encoding="utf-8"))
-    # Structural gate (always on; jsonschema deep-validates when available).
-    assert pack.get("schema") == "dwellbench.pack/v0.1", "unsupported pack schema"
+    if pack.get("schema") != SCHEMA:
+        raise PackError(f"unsupported pack schema {pack.get('schema')!r}, "
+                        f"want {SCHEMA!r}")
     for grp in pack["events"]:
-        assert grp["n"] >= 1 and grp["t0"] <= grp["t1"], f"bad group {grp.get('phase')}"
-        assert grp["emit"], f"no channels for {grp.get('phase')}"
+        if grp["n"] < 1 or grp["t0"] > grp["t1"]:
+            raise PackError(f"bad event group {grp.get('phase')}")
+    content = pack.get("content") or {}
+    for name in CONTENT_FILES:
+        if not (pack_dir / content.get(name, "")).exists():
+            raise PackError(f"pack does not declare an existing {name} file")
     try:
         import jsonschema  # optional
         schema = json.loads((pack_dir.parent / "_schema" / "pack.schema.json")
@@ -40,61 +81,102 @@ def load_pack(pack_dir: Path) -> dict:
         jsonschema.validate(pack, schema)
     except ImportError:
         pass
+    # Content is validated on load: unknown references fail here, loudly.
+    Content(pack_dir, window_start(pack), int(pack["meta"]["window"]["duration_s"]))
     return pack
+
+
+def _row(t: int, behavior: dict, kind: str, anchor: str | None,
+         rng: random.Random, content: Content) -> dict:
+    attack = kind == "attack"
+    return {
+        "t": t,
+        "kind": kind,
+        "phase": behavior["phase"] if attack else BENIGN,
+        "behavior": behavior["id"],
+        "prov": behavior.get("prov", PROV_BENIGN),
+        "site": behavior["site"],
+        "logsource": behavior["logsource"],
+        "anchor": anchor,
+        "rung": behavior.get("rung") if attack else None,
+        "body": render(behavior, rng, content),
+    }
+
+
+def emit_rows(pack_dir: Path, seed: int, speed: float = 1.0,
+              noise: bool = True) -> list[dict]:
+    pack = load_pack(pack_dir)
+    start = window_start(pack)
+    duration_s = int(pack["meta"]["window"]["duration_s"])
+    rng = random.Random(seed)
+    content = Content(pack_dir, start, duration_s).resolve(start, rng)
+    by_phase = content.attack_by_phase()
+    kps_by_phase = content.keypoints_by_phase()
+    rows: list[dict] = []
+
+    orphan = set(kps_by_phase) - {grp["phase"] for grp in pack["events"]}
+    if orphan:
+        raise PackError(f"keypoints name phases the scenario does not emit: "
+                        f"{sorted(orphan)}")
+    for grp in pack["events"]:
+        phase = grp["phase"]
+        behaviors = by_phase.get(phase)
+        if not behaviors:
+            raise PackError(f"no attack behavior for phase {phase!r}")
+        placed = []
+        for kp in kps_by_phase.get(phase, []):
+            placed.append((content.kp_t[kp["id"]], content.by_id[kp["behavior"]],
+                           kp["id"]))
+        n_fill = grp["n"] - len(placed)
+        if n_fill < 0:
+            raise PackError(f"phase {phase!r}: {len(placed)} keypoints exceed "
+                            f"its {grp['n']} events")
+        for t in distribute(n_fill, grp["t0"], grp["t1"], rng):
+            eligible = [b for b in behaviors
+                        if (floor := content.floor(b)) is None or floor <= t]
+            if not eligible:
+                raise PackError(f"phase {phase!r}: every behavior is gated "
+                                f"after t={t}")
+            placed.append((t, choose_weighted(eligible, rng), None))
+        for t, behavior, anchor in placed:
+            rows.append(_row(t, behavior, "attack", anchor, rng, content))
+
+    n_attack = len(rows)
+    if noise:
+        profile = content.benign
+        n_benign = int(round(n_attack * float(profile["benign_per_attack"])))
+        mix = profile["mix"]
+        by_logsource: dict[str, list[dict]] = {}
+        for b in content.benign["behaviors"]:
+            by_logsource.setdefault(b["logsource"], []).append(b)
+        nrng = random.Random(seed + 1)
+        offsets = sorted(int(nrng.uniform(0, duration_s)) for _ in range(n_benign))
+        for t in offsets:
+            logsource = nrng.choices(list(mix), weights=list(mix.values()))[0]
+            rows.append(_row(t, choose_weighted(by_logsource[logsource], nrng),
+                             BENIGN, None, nrng, content))
+
+    # Stable sort: at equal t, attack before benign, and insertion order
+    # (keypoints first) otherwise.
+    rows.sort(key=lambda r: (r["t"], 0 if r["kind"] == "attack" else 1))
+    for seq, r in enumerate(rows):
+        ts = start + timedelta(seconds=r["t"] / speed)
+        r["seq"] = seq
+        r["ts"] = ts.isoformat().replace("+00:00", "Z")
+    return rows
 
 
 def emit(pack_dir: Path, seed: int, speed: float, noise: bool = True) -> str:
     """Return the full stream as JSONL text (deterministic in seed)."""
-    pack = load_pack(pack_dir)
-    rng = random.Random(seed)
-    start = datetime.fromisoformat(pack["meta"]["window"]["start"]
-                                   .replace("Z", "+00:00"))
-    duration_s = int(pack["meta"]["window"]["duration_s"])
-    rows: list[dict] = []
-
-    for grp in pack["events"]:
-        offsets = distribute(grp["n"], grp["t0"], grp["t1"], rng)
-        for t in offsets:
-            channel = rng.choice(grp["emit"])
-            rows.append({
-                "t": t,
-                "kind": "attack",
-                "phase": grp["phase"],
-                "channel": channel,
-                "technique": TECHNIQUES.get(grp["phase"], grp["phase"]),
-                "body": make_body(channel, grp["phase"], rng),
-            })
-
-    noise_profile = {}
-    if noise and pack.get("noise"):
-        noise_profile = yaml.safe_load((pack_dir / pack["noise"])
-                                       .read_text(encoding="utf-8"))
-        n_noise = int(round(sum(g["n"] for g in pack["events"])
-                            * float(noise_profile["benign_per_attack"])))
-        nrng = random.Random(seed + 1)
-        noise_ts = sorted(int(nrng.uniform(0, duration_s)) for _ in range(n_noise))
-        for t in noise_ts:
-            channel = nrng.choice(noise_profile["channels"])
-            rows.append({
-                "t": t,
-                "kind": NOISE_PHASE,
-                "phase": NOISE_PHASE,
-                "channel": channel,
-                "technique": TECHNIQUES[NOISE_PHASE],
-                "body": make_body(channel, NOISE_PHASE, nrng),
-            })
-
-    rows.sort(key=lambda r: (r["t"], 0 if r["kind"] == "attack" else 1))
-    out = []
-    for seq, r in enumerate(rows):
-        ts = start + timedelta(seconds=r["t"] / speed)
-        out.append(json.dumps({"seq": seq, "ts": ts.isoformat().replace(
-            "+00:00", "Z"), **r}, ensure_ascii=False))
-    return "\n".join(out) + "\n"
+    rows = emit_rows(pack_dir, seed, speed, noise)
+    order = LABEL_FIELDS + ("body",)
+    return "".join(json.dumps({k: r[k] for k in order}, ensure_ascii=False) + "\n"
+                   for r in rows)
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pack", required=True, type=Path,
                     help="pack directory, e.g. packs/hf-2026-07")
     ap.add_argument("--seed", type=int, default=11)
@@ -111,8 +193,7 @@ def main(argv=None) -> int:
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     n_attack = text.count('"kind": "attack"')
     n_noise = text.count('"kind": "benign"')
-    print(f"emitted {n_attack} attack + {n_noise} benign events "
-          f"-> {args.out}")
+    print(f"emitted {n_attack} attack + {n_noise} benign events -> {args.out}")
     print(f"seed={args.seed} sha256={digest[:16]}... (full hash in receipts)")
     return 0
 

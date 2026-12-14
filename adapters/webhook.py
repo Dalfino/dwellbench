@@ -2,10 +2,15 @@
 
 POST /alerts with a JSON body
     { "title": "...", "severity": "high",
+      "seq": 12345,                       # optional but scored
       "refs": { "technique": "...", "stage": "..." } }
 appends one line to the alert log stamped with the RECEIVER's clock -
 authoritative by construction, so nothing can be backdated. Clock one
 stops the moment a qualifying page lands.
+
+rubric_v2 joins alerts by event identity: a body that carries `seq` (the
+stream row the alert fired on) is scored against that row; a body without
+`seq` still lands (volume line) but cannot win a clock.
 
 GET /healthz returns 200 for smoke tests.
 """

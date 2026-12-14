@@ -40,16 +40,22 @@ def fmt_late(seconds) -> str:
 def build(runs_dir: Path, out: Path) -> int:
     cards = load_cards(runs_dir)
     lines = ["# dwellbench leaderboard (offline index)", "",
-             "| scorecard | escalated | late_by | stage | fp | seed |",
-             "|---|---|---|---|---|---|"]
-    for c in cards:
+             "rubric_v2: escalation = first HIGH+ alert on an attacker row; "
+             "`visible` = the same clock restricted to rules that never "
+             "fired on the benign floor; `fp hi/d` = HIGH+ benign pages per "
+             "day. Score is 0-100 per `scorer/rubric_v2.md`.", "",
+             "| scorecard | verdict | late_by | visible | fp hi/d | score | seed |",
+             "|---|---|---|---|---|---|---|"]
+    for c in sorted(cards, key=lambda c: -c.get("score", 0)):
         seed = c.get("seed", (c.get("receipts") or {}).get("seed", "-"))
         lines.append(
-            f"| [{c['_file']}]({c['_file']}) | {c['escalated']} "
-            f"| {fmt_late(c['late_by_s'])} | {c['stage_at_escalation']} "
-            f"| {c['fp_on_benign']} | {seed} |")
+            f"| [{c['_file']}]({c['_file']}) | {c.get('verdict', '-')} "
+            f"| {fmt_late(c.get('late_by_s'))} "
+            f"| {fmt_late(c.get('late_by_visible_s'))} "
+            f"| {c.get('fp_high_per_day', '-')} "
+            f"| {c.get('score', '-')} | {seed} |")
     lines += ["", "Re-runnable: every row pins stream and alert-log hashes "
-              "and the rubric version. Re-run `python -m scorer.score` with "
+              "and the rubric version. Re-run `python -m scorer.verify` with "
               "those inputs before trusting any number.", ""]
     out.write_text("\n".join(lines), encoding="utf-8")
     print(f"leaderboard index -> {out} ({len(cards)} scorecards)")
