@@ -52,6 +52,13 @@ bands in `docs/M3_SIGMA_SHAKEDOWN.md`, ruleset pinned to SigmaHQ
 
 Numbers behind both: `docs/M3_SIGMA_SHAKEDOWN.md` (attack), `docs/BENIGN_FLOOR.md` (false positives on a never-attacked platform: 59.9 HIGH+ pages/day, all from one rule).
 
+Two packs ship: `packs/hf-2026-07` (the HF timeline's 16,522-event
+volume model) and `packs/openai-2026-07` (the OpenAI report's recovered
+chain - 1,520 events, 54/54 verbatim quotes, 14-rung ladder). Pack 2's
+headline: SigmaHQ core produces **zero alerts on the July 11-13
+escalation itself** - k8s audit, GitHub audit, CloudTrail and
+Artifactory steps are structurally unseen (`docs/PACK2.md`).
+
 ## Definition of done (Law 1: runnable by a stranger)
 
 1. [x] One-command offline run: `sh demo.sh` (after `pip install pyyaml`)

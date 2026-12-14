@@ -89,6 +89,17 @@ python -m engine.provenance --pack packs/hf-2026-07 \
     --sources sources --out /tmp/prov.json
 ```
 
+## Pack 2 - the OpenAI report view (generalization proof)
+
+`packs/openai-2026-07`: the recovered chain the OpenAI incident report
+dates, July 8 - 13, 1,520 attack events, 19 bracketed keypoints, a
+14-rung ladder. Fidelity 7/7 on seeds 1-42; provenance 54/54 quotes
+verified against the freshly fetched report text. SigmaHQ core on the
+chain (seed 11, all scopes): **21 alerts, all benign-floor, zero on the
+attack** - k8s audit (TokenRequest/kubelet/pods), GitHub audit (draft PR
++ CI beacon), CloudTrail (forged-token download) and Artifactory are
+structurally unseen. Details: `docs/PACK2.md`.
+
 ## The benign floor (FP torture test)
 
 `packs/hf-2026-07-benign-floor`: the same window and hum, zero attacks.

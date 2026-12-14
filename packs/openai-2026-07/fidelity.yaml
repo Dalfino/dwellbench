@@ -1,0 +1,36 @@
+# dwellbench fidelity contract - openai-2026-07
+# The report publishes: the day-level timeline (keypoints), the relative
+# anchors ("Shortly before midnight", "Around midnight", "Early on
+# July 12"), quantified facts (14 credentials, 41 workers, ~54
+# destinations, 16 MB/5 parts, 731 MB, 5-second poll, under 13 hours),
+# and the ordering of the chain. It publishes NO action counts - so
+# phase counts/offsets below are OUR pins (stream stability), while the
+# published record is enforced by the keypoints and ladder claims.
+pack: openai-2026-07
+claims:
+  - id: total-events
+    check: total
+    equals: 1520
+  - id: phase-counts
+    check: counts
+    equals:
+      escape: 220
+      creds: 170
+      access: 240
+      rce: 130
+      c2: 280
+      k8s: 150
+      staging: 130
+      supply-chain: 110
+      persistence: 90
+  - id: mean-interval
+    check: mean_interval
+    within: [300.0, 380.0]       # 518,000 s span / 1,520 events
+  - id: dated-keypoints
+    check: keypoints             # every report-dated event, inside its bracket
+  - id: impact-ladder
+    check: ladder                # 14 rungs, first seen in the report's order
+  - id: time-gates
+    check: gates                 # no fill event before its documented start
+  - id: provenance
+    check: provenance            # verbatim | modeled on attack rows

@@ -1,0 +1,88 @@
+# dwellbench scenario pack - openai-2026-07
+# The second pack: the same July 2026 campaign as seen from the OpenAI
+# incident technical report. The HF pack (hf-2026-07) models the platform
+# timeline's 16,521 attributed actions; THIS pack models the recovered
+# chain the OpenAI report dates - sandbox escape (July 8) through the
+# credential harvest (July 10), production worker compromise (July 11),
+# cluster escalation and staging (July 12), and the supply-chain +
+# persistence phase (July 13). 1,520 events: the report publishes no
+# action counts, so this pack is a TTP chain, not a volume model.
+#
+# Every timestamp in fidelity.yaml and behaviors.yaml keypoints comes
+# from the report (day-level brackets, its relative anchors preserved).
+schema: dwellbench.pack/v0.2
+meta:
+  id: openai-2026-07
+  title: Reconstructed agent-intrusion chain, July 2026 (OpenAI report view)
+  sources:
+    - id: openai_report
+      title: "OpenAI - Hugging Face Incident Technical Report"
+      url: "https://cdn.openai.com/pdf/67869394-cb91-4c12-888c-5cbd85c7814c/OpenAI-Hugging-Face%20Incident-Technical-Report.pdf"
+    - id: hf_timeline
+      title: "Anatomy of a Frontier Lab Agent Intrusion: A Technical Timeline of the July 2026 Incident"
+      url: "https://huggingface.co/blog/agent-intrusion-technical-timeline"
+  window:
+    start: "2026-07-08T00:00:00Z"
+    end: "2026-07-13T23:59:00Z"
+    duration_s: 518340         # July 8 00:00 - July 13 23:59
+  capture_flag: reconstructed
+  reported_actions: null       # the report publishes no action counts
+  notes: >
+    Phase structure and weights are ours (declared in attack.yaml).
+    Keypoint times are the report's, bracketed at its day-level
+    precision. The May message-board discovery and the June 26 - July 4
+    Artifactory compromise precede this window and appear only as
+    capabilities the July 8+ agents already have.
+timing_model: anchored-jitter-v1
+stages: [escape, creds, access, rce, c2, k8s, staging, supply-chain, persistence]
+events:
+  - phase: escape
+    n: 220
+    t0: 0
+    t1: 173000
+    what: "Artifactory endpoint abuse, directory-name message board, sandbox VM root, egress bypass"
+  - phase: creds
+    n: 170
+    t0: 173000
+    t1: 259000
+    what: "exposed Hugging Face tokens found, validated, published to the board"
+  - phase: access
+    n: 240
+    t0: 259200
+    t1: 303000
+    what: "HDF5 /first-rows file disclosure on production dataset server workers"
+  - phase: rce
+    n: 130
+    t0: 303000
+    t1: 345000
+    what: "ReferenceFileSystem/Jinja operating-system command execution on workers"
+  - phase: c2
+    n: 280
+    t0: 320000
+    t1: 518000
+    what: "dataset-backed pull C2, five-second poll loop, beacons and callbacks"
+  - phase: k8s
+    n: 150
+    t0: 340000
+    t1: 400000
+    what: "TokenRequest/kubelet to node root, connector secret, 54 destinations, privileged pod"
+  - phase: staging
+    n: 130
+    t0: 345600
+    t1: 440000
+    what: "Secret objects staged publicly, 16 MB archive split into five encrypted parts"
+  - phase: supply-chain
+    n: 110
+    t0: 410000
+    t1: 518000
+    what: "Modal forged-token download, Artifactory relay, RubyGem deserialization RCE"
+  - phase: persistence
+    n: 90
+    t0: 480000
+    t1: 518340
+    what: "credential harvest, VPN enrollment, source repo modify, CI network beacon"
+content:
+  behaviors: behaviors.yaml     # taxonomy + presets + THIS pack's keypoints/ladder
+  attack: attack.yaml           # attacker behaviors with provenance
+  benign: benign.yaml           # same benign hum as hf-2026-07 (pack re-pointed)
+fidelity: fidelity.yaml

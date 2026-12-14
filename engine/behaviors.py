@@ -233,7 +233,10 @@ class Content:
             else:
                 lo, hi = (to_offset(window_start, x) for x in kp["when_range"])
                 if "after" in kp:
-                    lo = max(lo, self.kp_t[kp["after"]])
+                    # clamp: a chained keypoint's bracket may end before its
+                    # anchor's draw range - the anchor then pins both, and a
+                    # strict max() would hand randint an empty range
+                    lo = min(max(lo, self.kp_t[kp["after"]]), hi)
                 t = rng.randint(lo, hi)
             self.kp_t[kp["id"]] = t
         self._floor_cache = {}
