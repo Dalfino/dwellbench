@@ -1,5 +1,7 @@
 # dwellbench
 
+[![ci](https://github.com/Dalfino/dwellbench/actions/workflows/ci.yml/badge.svg)](https://github.com/Dalfino/dwellbench/actions/workflows/ci.yml)
+
 **An open machine-speed intrusion replay wind tunnel.** It replays the
 reconstructed telemetry of documented intrusions - above all a July 2026
 agent campaign of ~17,600 recovered actions across 4.5 days - as

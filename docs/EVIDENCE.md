@@ -139,3 +139,16 @@ GET /healthz -> {"ok": true}
 The `received` field is stamped by the receiver, not the sender - clock
 one cannot be backdated. rubric_v2 additionally joins by the `seq` the
 defense supplies; bodies without `seq` count as volume only.
+
+## Scoring vs replay speed
+
+`--speed` compresses only the wall-clock projection (`ts`); every score
+is computed from the stream's true-rate offsets (`t`) joined by `seq`.
+A compressed replay therefore scores identically to a true-rate one, and
+a webhook receiver's `received` stamps measure replay time - proof of
+submission order, never campaign math. Auditd PATH/AVC records are not
+transcoded yet (bodies carry commands, not file-path records); that is
+the known adapter gap. The free-SIEM row (Wazuh/Elastic via docker) is
+specified but blocked in this sandbox: no docker, podman, or nc available
+- `sh demo-benign.sh` output pipes cleanly into any RFC 5424 collector
+via `adapters.wire` instead.
