@@ -14,7 +14,8 @@ has a receipt (a number, a file, or a CI gate), never a vibe.
 | M3 | First proof: real SigmaHQ packages scored through `sigma match` across seeds/scopes | **done** | `docs/M3_SIGMA_SHAKEDOWN.md`: 5 seeds x 3 packages x 2 scopes + controls, all scorecards receipt-pinned |
 | M4 | Audience: tagged release + launch post | **in progress** | launch post draft in `docs/LAUNCH_POST.md` (never published without the owner's explicit go) |
 | M5 | v0.2 hardening: stream v0.2 with provenance + impact ladder, rubric_v2, verify script, sigma adapter, multi-seed variance | **done** | CHANGELOG v0.2.0-alpha; 24 tests; fidelity 10/10 on 42 seeds |
-| M5b | v0.3.0-alpha: verifiable leaderboard (210 receipted cards + offline run archive), submission protocol, timing-robustness sweep | **built locally, not pushed** | `docs/leaderboard.md`, `dwellbench-v0.3.0-alpha-runs.tar.xz`, `docs/SUBMIT.md`, `docs/TIMING_ROBUSTNESS.md`; tag and GitHub release still to do |
+| M5b | v0.3.0-alpha: verifiable leaderboard (210 receipted cards + offline run archive), submission protocol, timing-robustness sweep | **published 2026-12-15** | `docs/leaderboard.md`, `dwellbench-v0.3.0-alpha-runs.tar.xz`, `docs/SUBMIT.md`, `docs/TIMING_ROBUSTNESS.md`; GitHub release with the archive |
+| M5c | v0.4.0-alpha: replay guard + hostile-input stress tests, fidelity CI gate, threat model, research landscape + SWOT, BYO-defense CLI, badges/heatmap/HTML report | **published 2026-12-15** | CHANGELOG v0.4.0-alpha; `tests/test_stress.py`; `tools/submit.py`; GitHub release with the source zip |
 | M6 | Community: external packs and scorecards accepted via the fidelity gate | later | leaderboard with non-owner rows |
 
 ## Publish (M4)
@@ -23,9 +24,10 @@ The repo is already on GitHub (`Dalfino/dwellbench`). Every release is
 a tag + zip + the shakedown doc; the launch post ships only as a draft file
 until the owner says "publish".
 
-v0.3.0-alpha is built but not published: no push, tag or GitHub release
-was made from the build environment, which has no credential configured.
-The runs archive and `docs/RELEASE_NOTES_v0.3.0-alpha.md` are ready.
+v0.3.0-alpha was published on 2026-12-15: pushed to `main`, tagged, and
+released on GitHub with the runs archive. The token that pushed it went
+through a chat session - treat it as burned and rotate it (token
+hygiene notes are in `SECURITY.md`).
 
 ## Ideas checklist
 
@@ -40,6 +42,16 @@ The runs archive and `docs/RELEASE_NOTES_v0.3.0-alpha.md` are ready.
   (`tools/verify_published.py`), submission protocol (`docs/SUBMIT.md`),
   timing-robustness sweep (`docs/TIMING_ROBUSTNESS.md`)
 
+### Shipped in v0.4.0-alpha
+
+- [x] CI split: `ci.yml` (tests) + `fidelity.yml` (42-seed gate over
+  all packs via `tools/fidelity_gate.py`), badges in the README
+- [x] Replay guard on the signed webhook (opt-in), hostile-input stress
+  tests, `SECURITY.md` + `docs/THREAT_MODEL.md`
+- [x] Research positioning: `docs/RESEARCH_LANDSCAPE.md`, `docs/SWOT.md`
+- [x] `tools/submit.py` (BYO defense in one command), SVG badges,
+  benign-noise heatmap, one-file HTML leaderboard report
+
 ### v0.4 candidates (next)
 
 - [ ] rubric_v3: price alert volume on attacker rows and alerts below
@@ -47,16 +59,14 @@ The runs archive and `docs/RELEASE_NOTES_v0.3.0-alpha.md` are ready.
   while paging about 23,000 times per seed (`docs/SUBMIT.md`).
 - [ ] Maintainer-run submissions: leaderboard seeds held back or salted,
   so a self-run card cannot be tuned on the seeds it is scored on
-- [ ] CI split: `ci.yml` (tests) + `fidelity.yml` (42-seed gate over all
-  three packs), then the CI and fidelity badges in the README
 - [ ] Bursty timing-ensemble member calibrated on published burst
-  statistics (the probe model `anchored-jitter-burst-v1` is not published)
+  statistics (the opt-in probe `anchored-jitter-burst-v1` exists; it is
+  not scored in the published sweeps)
 - [ ] Auditd file-watch PATH and AVC records (the exec-row transcode
   ships SYSCALL, EXECVE, PATH and CWD)
 - [ ] Hard jsonschema gate in CI (currently optional dependency)
-- [ ] Publish v0.3.0-alpha: push, tag, GitHub release with the runs
-  archive and the source zip. The assets are built locally; no
-  credential is configured in the build environment
+- [x] Publish v0.3.0-alpha: pushed, tagged and released on GitHub on
+  2026-12-15 with the runs archive (v0.4.0-alpha carries the source zip)
 
 ### Pack expansion
 

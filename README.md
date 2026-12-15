@@ -97,8 +97,8 @@ Artifactory steps are structurally unseen (`docs/PACK2.md`).
 4. [x] Tests + CI: golden streams, multi-seed fidelity, scorer math,
    adapter units, the signed receipt chain, variants, aggregation, submission
 5. [x] Real-stack scorecards with receipts (tool versions + ruleset pin in every manifest): `docs/M3_SIGMA_SHAKEDOWN.md`
-6. [x] License + tag: MIT, `v0.2.0-alpha` tagged; `v0.3.0-alpha`
-   built locally (release archive + notes), tag and release not pushed
+6. [x] License + tag: MIT, `v0.2.0-alpha` and `v0.3.0-alpha` tagged;
+   both released on GitHub with assets (2026-12-15)
 
 ## Quickstart
 
@@ -178,11 +178,15 @@ the channel contract in `docs/CONTRACT.md`, SIEM ingestion in
 | `leaderboard/` | offline static index builder |
 | `docs/leaderboard.md`, `docs/scorecards/` | the leaderboard and the 210 cards it is built from |
 | `docs/SUBMIT.md`, `docs/CONTRACT.md` | third-party intake and the signed event-identity contract |
-| `tools/` | `shakedown.py` (multi-seed sweeps), `variant.py` (timing variants), `verify_published.py`, `sigma_ruleset.py` |
+| `tools/` | `shakedown.py` (multi-seed sweeps), `variant.py` (timing variants), `verify_published.py`, `fidelity_gate.py` (the CI gate), `submit.py` (BYO defense in one command), `leaderboard_badges.py`, `coverage_heatmap.py`, `report_html.py` |
 | `examples/` | the frozen reference defense and its end-to-end submission script |
 | `docs/attribution/` | per-rule false-positive handouts: rule, benign behavior, rate |
-| `tests/` | content lint/render, stream schema + label-leak, multi-seed fidelity, scorer, adapter units |
-| `.github/workflows/ci.yml` | pytest + fidelity gate + offline demo loop |
+| `docs/RESEARCH_LANDSCAPE.md`, `docs/SWOT.md` | the sources behind the niche and the position audit |
+| `docs/THREAT_MODEL.md`, `SECURITY.md` | what the receipts protect and how to report a hole |
+| `docs/assets/` | SVG badges per leaderboard row and the benign-noise heatmap |
+| `tests/` | content lint/render, stream schema + label-leak, multi-seed fidelity, scorer, adapter units, hostile-input stress |
+| `.github/workflows/ci.yml` | pytest + offline demo loop |
+| `.github/workflows/fidelity.yml` | the 42-seed fidelity gate over all packs |
 
 ## The three clocks
 

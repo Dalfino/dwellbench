@@ -66,10 +66,10 @@ published number ships with the alert log it was computed from.
   evidence, not proofs, until a submission is run by the harness.
 - The `late_by` clock is measured under the replay's timing model; see
   `docs/TIMING_ROBUSTNESS.md` for how much it moves.
-- Push and GitHub release of this version were **not performed** from
-  the build environment: no credential is configured there and none was
-  looked for. The assets are built locally; publishing is one command
-  once a token is available (see the README's release section).
+- Publishing: pushed, tagged `v0.3.0-alpha` and released on GitHub on
+  2026-12-15, with the runs archive attached. The release was created
+  with a token the owner pasted into a chat session - if that was
+  yours, revoke and rotate it (`SECURITY.md`, token hygiene).
 
 ## Verifying this release yourself
 

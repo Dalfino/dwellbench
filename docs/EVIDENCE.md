@@ -37,16 +37,17 @@ fidelity: 10/10 claims pass (16522 attack events, 33044 benign)
 ## Tests
 
 ```
-93 collected. Last full run (2026-12-14 13:08): 91 passed, 2 failed in
-318.33s (0:05:18), both in tests/test_submit.py.
+99 collected. Full run 2026-12-15: 98 passed, 1 xfailed in 320.24s.
 ```
 
-Since that run: one failure was a test bug and is fixed; the other is an
-open question about the reference defense's mongo rule (it does not page
-on a `users` list although it fires on pack 1's own rows) and is pinned
-as a strict `xfail`, `test_mongo_allow_list_read_through_a_list`. Re-run of that file after the change: `9 passed, 1 xfailed in 80.03s`.
-The other 84 tests passed in the full run above and were not re-run
-(the change touched only that file).
+The one expected failure is the pinned open question about the reference
+defense's mongo allow-list rule (it does not page on a `users` list
+although it fires on pack 1's own rows; `test_mongo_allow_list_read_
+through_a_list`, strict xfail). Earlier that day the full run gave
+91 passed, 2 failed - one a test bug (fixed), the other now the xfail.
+The 2026-12-15 run adds `tests/test_stress.py`: hostile webhook bodies
+(nesting bombs, floods, forged signatures, the opt-in replay guard) and
+the scorer invariant that noise can never raise a score.
 
 Content lint + 200x render stability + ladder pinning, stream schema
 with label-leak check, golden-stream determinism, attack-stream

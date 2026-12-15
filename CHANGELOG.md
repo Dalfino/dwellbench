@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.4.0-alpha (2026-12-15)
+
+The bench learns to defend itself: the intake is hardened, the tests go
+hostile, and the gates move into CI.
+
+- **Replay guard** (`adapters/webhook.py --tolerance SECONDS`): signed
+  receivers can refuse stale, header-less, or already-seen bodies;
+  every refusal is journaled with `"replayed": <reason>`. Opt-in on
+  both ends; senders get `signed_headers(..., timestamp=True)`.
+- **Robustness fixes found by the new stress tests**: malformed,
+  oversized, and nesting-bomb bodies can no longer crash the receiver
+  or land empty junk rows in the alert log
+  (`tests/test_stress.py`: hostile bodies, wire shapes, and the scorer
+  invariant that noise can never raise a score).
+- **CI split**: `ci.yml` (tests + offline demo) and `fidelity.yml`
+  (the 42-seed fidelity gate over all packs via
+  `tools/fidelity_gate.py`, plus the timing variants on the
+  leaderboard seeds); both badges in the README. Dependabot on.
+- **Security documentation**: `SECURITY.md` (reporting, secret
+  handling, token hygiene) and `docs/THREAT_MODEL.md` (assets, trust
+  boundaries, priced attacks) — including the declared limits: public
+  seeds and rubric_v2's blindness to volume.
+- **Research positioning**: `docs/RESEARCH_LANDSCAPE.md` (the sources
+  behind the niche: the SACMAT'21 OpTC study, the AsiaCCS'24 analysis
+  that names the three meters MITRE's evaluations lack - false-positive
+  volume, response time, raw data - and the two July 2026 intrusion
+  disclosures the packs replay) and `docs/SWOT.md`.
+- **Wild features**: `tools/submit.py` (bring-your-own-defense in one
+  command; its card matches the published reference card field for
+  field), `tools/leaderboard_badges.py` (shields-style SVG badges from
+  the published cards), `tools/coverage_heatmap.py` (which benign
+  behavior feeds which rule), `tools/report_html.py` (the leaderboard
+  as one responsive HTML file).
+- Test suite: 94 collected, all green except the pinned mongo xfail;
+  full run 2026-12-15.
+
 ## v0.3.0-alpha (2026-12-14)
 
 The leaderboard becomes a verifiable release: every published number
