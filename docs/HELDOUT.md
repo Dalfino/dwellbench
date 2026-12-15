@@ -75,8 +75,10 @@ card carries `evaluation_rung: H3` and a link to the journal.
 
 ## Status
 
-Design only - `tools/heldout.py` is not implemented yet. Building it
-needs: the salt file protocol, the derivation function, an operator
-runbook, and a leaderboard column (`rung`). Estimated effort: one
-focused session; the scoring and intake paths it needs already exist
-and are tested.
+Implemented (v0.5 wave): `tools/heldout.py` with `run` - HMAC seed
+derivation, defense-hash binding, salt fingerprint on the card, seeds
+revealed after the run, one COMPLETED run per defense hash per week
+(a crashed run does not burn the slot), journal + H2-marked card.
+Tested in `tests/test_heldout.py` (derivation recomputed independently
+in the test, refusal enforced, weekly rotation proven). Still open:
+the operator runbook page and the leaderboard `rung` column.

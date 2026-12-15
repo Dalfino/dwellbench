@@ -39,6 +39,12 @@ The wave that closes the named gap and opens the standard.
   variants through the same machinery as `tools/verify_published.py`;
   the exact failing CI step passes locally (15 streams, 10/10 claims
   per stream) and the main 42-seed gate is unaffected.
+- **H2 held-out harness implemented** (`tools/heldout.py`,
+  `tests/test_heldout.py`, per `docs/HELDOUT.md`): HMAC-derived seeds
+  from an operator-held salt, bound to the defense's source hash,
+  revealed only on the card after the run; one completed run per
+  defense hash per ISO week. First real H2 runs await an operator
+  salt outside this repo.
 - **Meta-analysis** (`tools/meta_analysis.py`, `docs/META-ANALYSIS.md`,
   three charts): the late_by distribution across timing variants, the
   noise-vs-quality frontier with its empty upper-left corner, and the
