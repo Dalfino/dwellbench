@@ -1,0 +1,4 @@
+# What the test suite and the gate need. The runtime itself needs only pyyaml.
+pyyaml
+pytest
+jsonschema

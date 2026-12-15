@@ -1,0 +1,29 @@
+name: fidelity
+
+# The gate the whole bench hangs on: every pack's emitted stream must pass
+# every fidelity claim on every seed in the sweep set (1..42), plus the
+# leaderboard seeds on all packs including the timing variants. A stream
+# that drifts from the published sources fails here before anything can
+# be scored against it.
+
+on: [push, pull_request]
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pytest
+      - name: 42-seed fidelity gate, all packs
+        run: |
+          python tools/fidelity_gate.py \
+            --packs hf-2026-07 hf-2026-07-benign-floor openai-2026-07 \
+            --seeds 1-42
+      - name: leaderboard seeds on the timing variants
+        run: |
+          python tools/fidelity_gate.py \
+            --packs hf-2026-07-front hf-2026-07-back hf-2026-07-sessions \
+            --seeds 3,7,11,23,42

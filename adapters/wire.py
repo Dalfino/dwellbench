@@ -1,7 +1,11 @@
 """Wire-format emitters: hand a defense the stream the way it would arrive.
 
-Two formats, both label-stripped (a defense sees `body`, `ts`, and the
+Three formats, all label-stripped (a defense sees `body`, `ts`, and the
 fields its transport carries - never kind/phase/behavior/prov/anchor/rung):
+
+- jsonl: one JSON object per event with exactly what a SIEM connector
+  delivers - `ts`, `seq` (event identity), `site`, `logsource`, `body`.
+  The simplest intake for a third-party detector (docs/SUBMIT.md).
 
 - syslog (RFC 5424): one line per event, PRI by logsource severity table,
   HOST = site, APP = logsource, MSGID = transport message id, STRUCTURED-DATA
@@ -16,7 +20,7 @@ fields its transport carries - never kind/phase/behavior/prov/anchor/rung):
   timeUnixNano, severityText, body.stringValue, and attributes (seq,
   transport id). Drop-in for any OTLP collector / vendor endpoint.
 
-Both are deterministic in the stream they are given.
+All three are deterministic in the stream they are given.
 """
 
 from __future__ import annotations
@@ -44,6 +48,19 @@ SD_NAME = "dwellbench@32473"          # enterprise id, IANA-pending style
 def read_stream(path: Path) -> list[dict]:
     with Path(path).open(encoding="utf-8") as fh:
         return [json.loads(line) for line in fh if line.strip()]
+
+
+# the only fields a stripped event may carry - anything else is ground truth
+OBSERVABLE = ("ts", "seq", "site", "logsource", "body")
+
+
+def strip_event(row: dict) -> dict:
+    """One stream row as a connector delivers it: no labels, no offsets."""
+    return {k: row.get(k) for k in OBSERVABLE}
+
+
+def jsonl_events(rows: list[dict]) -> list[dict]:
+    return [strip_event(r) for r in rows]
 
 
 def syslog_lines(rows: list[dict]) -> list[str]:
@@ -107,13 +124,18 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stream", required=True, type=Path)
-    ap.add_argument("--format", choices=("syslog", "otlp"), required=True)
+    ap.add_argument("--format", choices=("jsonl", "syslog", "otlp"), required=True)
     ap.add_argument("--out", required=True, type=Path)
     args = ap.parse_args(argv)
 
     rows = read_stream(args.stream)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    if args.format == "syslog":
+    if args.format == "jsonl":
+        events = jsonl_events(rows)
+        args.out.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n"
+                                    for e in events), encoding="utf-8")
+        print(f"wrote {len(events)} label-free events -> {args.out}")
+    elif args.format == "syslog":
         lines = syslog_lines(rows)
         args.out.write_text("".join(l + "\n" for l in lines), encoding="utf-8")
         print(f"wrote {len(lines)} RFC 5424 lines -> {args.out}")

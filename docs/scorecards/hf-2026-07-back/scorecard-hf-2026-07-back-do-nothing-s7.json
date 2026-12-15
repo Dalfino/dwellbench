@@ -1,0 +1,83 @@
+{
+ "pack": "hf-2026-07-back",
+ "rubric": "rubric_v2",
+ "escalated": false,
+ "escalation_t": null,
+ "escalation_precedes_first_rce": false,
+ "late_by_s": null,
+ "late_by_visible_s": null,
+ "detection_latency_s": null,
+ "escalation_rule": null,
+ "escalation_rule_id": null,
+ "ladder_at_escalation": "persistence",
+ "ladder_index": 12,
+ "ladder_total": 13,
+ "alerts_total": 0,
+ "alerts_unjoinable": 0,
+ "alerts_on_attack": 0,
+ "fp_on_benign": 0,
+ "fp_high": 0,
+ "fp_high_per_day": 0.0,
+ "window_days": 4.49,
+ "attack_events": 16522,
+ "benign_events": 33044,
+ "attack_behaviors_alerted": [],
+ "behavior_coverage": 0.0,
+ "phase_coverage": {
+  "c2": [
+   0,
+   114
+  ],
+  "dropper": [
+   0,
+   6972
+  ],
+  "evasion": [
+   0,
+   6
+  ],
+  "exfil": [
+   0,
+   56
+  ],
+  "initial-access": [
+   0,
+   1
+  ],
+  "k8s": [
+   0,
+   87
+  ],
+  "rce": [
+   0,
+   2911
+  ],
+  "recon": [
+   0,
+   6191
+  ],
+  "supply-chain": [
+   0,
+   69
+  ],
+  "tailscale": [
+   0,
+   115
+  ]
+ },
+ "score": 0,
+ "verdict": "missed",
+ "first_rce_t": 5580,
+ "rubric_sha256": "5726c773d33d46dbac4e8483943b6faec5001b72f05c2b1325c096cb15eb6829",
+ "seed": 7,
+ "label": "do-nothing",
+ "receipts": {
+  "pack": "hf-2026-07-back",
+  "seed": 7,
+  "stream_sha256": "ad2ce9a7ddc5a040fa6a30018537f0356b4a56b18818838e6d80a99dfe20d09e",
+  "alertlog_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "rubric": "rubric_v2.md@5726c773d33d",
+  "adapter": "python:baselines.do_nothing (full stream (in-repo control))"
+ },
+ "adapter": "python:baselines.do_nothing (full stream (in-repo control))"
+}

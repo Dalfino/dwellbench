@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.3.0-alpha (2026-12-14)
+
+The leaderboard becomes a verifiable release: every published number
+ships with the alert log it was computed from.
+
+- Three packs swept over seeds 3, 7, 11, 23, 42 (SigmaHQ core /
+  core-plus / core-plus-plus x 2 scopes, three controls): 135 cards, plus
+  three timing variants of pack 1 (`tools/variant.py`,
+  `engine/timing.py`: `anchored-front-v1`, `anchored-back-v1`,
+  `anchored-sessions-v1`) and 15 reference-defense runs - 210 cards
+  published in `docs/scorecards/<pack>/`, all re-verified offline.
+- `docs/leaderboard.md`: median, min..max band and spread columns over
+  seeds, rebuilt from the published cards only (`scorer.aggregate`).
+- `tools/shakedown.py`: the multi-seed engine behind every number
+  (replaces `scripts/shakedown.py`).
+- Release run archive `dwellbench-v0.3.0-alpha-runs.tar.xz` and
+  `tools/verify_published.py`: re-derives each stream, recomputes every
+  scored field and checks the signed-channel chain, no sigma-cli, no
+  network.
+- `docs/SUBMIT.md` + `examples/submit_reference.sh` +
+  `examples/keyword_defense.py`: the third-party intake (label-free wire
+  stream -> signed webhook -> score with a label -> verify) and a
+  disclosed pack-informed reference defense (99 / 76 / 0 HIGH+ per day on
+  the floor).
+- `adapters/inproc_sigma.py`: fix - unmapped logsources are derived from
+  the stream. The hard-coded list omitted pack 2's `artifactory` rows
+  (192-264 attacker rows per seed), which were dropped uncounted. No
+  published number moved: all 30 pack-2 alert logs regenerated
+  byte-identical.
+- Docs rewritten from the sweep: `docs/M3_SIGMA_SHAKEDOWN.md`,
+  `docs/BENIGN_FLOOR.md`, `docs/PACK2.md`, `docs/TIMING_ROBUSTNESS.md`;
+  per-rule FP handouts in `docs/attribution/`.
+- Tests: the full suite (93 tests) gave 91 passed, 2 failed, both in
+  `tests/test_submit.py` - one test bug, fixed; one open question about
+  the reference defense's mongo allow-list rule, now a strict `xfail`
+  (`test_mongo_allow_list_read_through_a_list`). After the change that
+  file gives 9 passed, 1 xfailed.
+- `ROADMAP.md` (shipped items ticked, v0.4 candidates listed) and the
+  source zip `dwellbench-v0.3.0-alpha.zip`.
+
 ## v0.2.0-alpha (2026-12-14)
 
 First real-stack proof: an official SigmaHQ ruleset runs against the

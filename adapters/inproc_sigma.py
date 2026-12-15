@@ -12,12 +12,17 @@ instead of minutes. Matches are joined back to stream rows by line number.
 Two stream logsources are special:
 
 * ``exec`` feeds two passes: process_creation events, and an auditd
-  transcode (``ausearch --format json``-style SYSCALL/execve records) so
-  the linux/auditd rules see the same host activity. PATH/AVC auditd
-  records need file-audit rules we do not model; that limitation stays
-  visible in the manifest and the shakedown doc.
-* ``app``, ``ts``, ``mongo``, ``hfapi``, ``broker``, ``harness`` have no
-  SigmaHQ logsource; they are recorded as unmapped passes in the manifest
+  transcode of the records a real execve leaves under the standard
+  ``-a always,exit -S execve`` rule (SYSCALL, EXECVE with every argv
+  element, the executable's PATH record, CWD) so the linux/auditd rules
+  see the same host activity. File-watch PATH records and AVC records
+  need a watch policy on named paths that the sources do not describe;
+  they are not modeled, and the manifest says so (AUDITD_NOT_MODELED).
+* every other logsource in the stream has no pass here (``app``, ``ts``,
+  ``mongo``, ``hfapi``, ``broker``, ``harness`` in pack 1, plus
+  ``artifactory`` in pack 2 - SigmaHQ has no rule for it at the pinned
+  commit). The list is derived from the stream, never hard-coded: each is
+  recorded with its row count as an unmapped logsource in the manifest
   instead of being silently dropped.
 
 Alert lines::
@@ -42,6 +47,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import yaml
@@ -58,7 +64,7 @@ PASSES = [
     {"pass": "zeek_dns", "logsource": "zeek_dns", "triple": (None, "zeek", "dns"), "transcode": None},
     {"pass": "zeek_http", "logsource": "zeek_http", "triple": (None, "zeek", "http"), "transcode": None},
 ]
-UNMAPPED_LOGSOURCES = ("app", "ts", "mongo", "hfapi", "broker", "harness")
+MAPPED_LOGSOURCES = tuple(sorted({p["logsource"] for p in PASSES}))
 SCOPES = ("platform", "sandbox", "all")
 
 
@@ -115,12 +121,35 @@ def _audit_pid(seq: int, what: str) -> int:
     return 2 + int(hashlib.sha256(f"{what}:{seq}".encode()).hexdigest(), 16) % 32767
 
 
+def _inode(path: str) -> int:
+    """A file keeps one inode: stable per executable path."""
+    return 1 + int(hashlib.sha256(f"inode:{path}".encode()).hexdigest(), 16) % 0x7FFFFFFF
+
+
+def _file_owner(path: str) -> int:
+    owned = path.startswith(("/usr/", "/bin/", "/sbin/", "/opt/", "/etc/", "/lib"))
+    return 0 if owned else 1000
+
+
+# What the auditd pass models, and what it deliberately does not. Both are
+# written into every adapter manifest, so a scorecard reader sees the limit
+# next to the number. File-watch PATH records (nametype CREATE / DELETE under
+# `-w <path> -p wa`) and AVC records need a watch policy on named paths that
+# the published sources never describe; inventing one would be inventing
+# telemetry.
+AUDITD_RECORDS = ("SYSCALL", "EXECVE", "PATH", "CWD")
+AUDITD_NOT_MODELED = ("AVC", "file-watch PATH (CREATE/DELETE)")
+MAX_ARGV = 32          # the kernel logs every argument; this bounds the file
+
+
 def transcode_auditd(body: dict, seq: int, ts):
-    """Render an exec row as the auditd records a real execve produces:
-    a SYSCALL record (exe, comm, euid) and an EXECVE record (a0..a5 argv).
-    Field names follow the auditd rules themselves. PATH/AVC records need
-    file-audit rules we do not model; that limitation stays visible in the
-    manifest and the shakedown doc."""
+    """Render an exec row as the auditd records a real execve produces under
+    the standard rule (``-a always,exit -S execve``): a SYSCALL record (exe,
+    comm, euid), an EXECVE record (argc and every argv element), the PATH
+    record for the executable (item 0, nametype NORMAL) and the CWD record.
+    Field names follow the auditd rules themselves. The executable's PATH
+    record is part of every execve event - the file-watch PATH records the
+    SigmaHQ ``path/`` rules key on are not (AUDITD_NOT_MODELED)."""
     image = str(body.get("Image", ""))
     argv = _argv(str(body.get("CommandLine", "")))
     uid = 0 if body.get("User") == "root" else 1000
@@ -129,7 +158,8 @@ def transcode_auditd(body: dict, seq: int, ts):
         "ts": ts,
         "type": "SYSCALL",
         "SYSCALL": "execve",
-        "success": "exit",
+        "success": "yes",
+        "exit": 0,
         "exe": image,
         "comm": os.path.basename(image) or image,
         "euid": uid,
@@ -137,10 +167,17 @@ def transcode_auditd(body: dict, seq: int, ts):
         "pid": pid,
         "ppid": ppid,
     }
-    execve = {"ts": ts, "type": "EXECVE", "pid": pid, "ppid": ppid}
-    for i, arg in enumerate(argv[:6]):
+    execve = {"ts": ts, "type": "EXECVE", "pid": pid, "ppid": ppid,
+              "argc": len(argv)}
+    for i, arg in enumerate(argv[:MAX_ARGV]):
         execve[f"a{i}"] = arg
-    return [syscall, execve]
+    owner = _file_owner(image)
+    path = {"ts": ts, "type": "PATH", "item": 0, "name": image,
+            "inode": _inode(image), "dev": "fd:00", "mode": "0100755",
+            "ouid": owner, "ogid": owner, "rdev": "00:00", "nametype": "NORMAL"}
+    cwd = {"ts": ts, "type": "CWD",
+           "cwd": str(body.get("CurrentDirectory") or "/")}
+    return [syscall, execve, path, cwd]
 
 
 def pass_events(rows, pass_spec):
@@ -243,7 +280,9 @@ def run(pack_dir, stream_path, rules_dir, out_dir, sigma_bin,
                            encoding="utf-8")
         mt_path = out_dir / f"matches-{name}.jsonl"
         cmd = _sigma_cmd(sigma_bin, rule_files, ev_path, mt_path, triple)
+        t0 = time.time()
         proc = subprocess.run(cmd, capture_output=True, text=True)
+        meta["elapsed_s"] = round(time.time() - t0, 1)
         (out_dir / f"sigma-{name}.stderr.log").write_text(proc.stderr, encoding="utf-8")
         meta["skipped_rules"] = proc.stderr.count("Skipped rule")
         if proc.returncode != 0:
@@ -279,12 +318,15 @@ def run(pack_dir, stream_path, rules_dir, out_dir, sigma_bin,
         meta["alerts"] = sum(1 for a in alerts if a["pass"] == name)
         passes_meta.append(meta)
 
-    # unmapped logsources: counted, not dropped silently
+    # unmapped logsources: counted, not dropped silently. Derived from the
+    # rows in hand - a hard-coded list silently swallowed pack 2's
+    # artifactory rows, all of them attacker rows.
     by_ls = {}
     for r in rows:
         by_ls[r.get("logsource")] = by_ls.get(r.get("logsource"), 0) + 1
-    unmapped = [{"logsource": ls, "events": by_ls[ls]}
-                for ls in UNMAPPED_LOGSOURCES if by_ls.get(ls)]
+    unmapped = [{"logsource": ls, "events": n} for ls, n in
+                sorted(by_ls.items(), key=lambda kv: (-kv[1], str(kv[0])))
+                if ls not in MAPPED_LOGSOURCES]
 
     t_of_seq = {r["seq"]: r["t"] for r in rows}
     for a in alerts:
@@ -306,6 +348,8 @@ def run(pack_dir, stream_path, rules_dir, out_dir, sigma_bin,
         "sigma_cli_version": sigma_cli_version,
         "pysigma_version": pysigma_version,
         "passes": passes_meta,
+        "auditd_records": list(AUDITD_RECORDS),
+        "auditd_not_modeled": list(AUDITD_NOT_MODELED),
         "unmapped_logsources": unmapped,
         "alerts": len(alerts),
         "alerts_file": alerts_path.name,

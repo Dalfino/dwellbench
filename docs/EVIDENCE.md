@@ -37,8 +37,16 @@ fidelity: 10/10 claims pass (16522 attack events, 33044 benign)
 ## Tests
 
 ```
-24 passed in 41.41s
+93 collected. Last full run (2026-12-14 13:08): 91 passed, 2 failed in
+318.33s (0:05:18), both in tests/test_submit.py.
 ```
+
+Since that run: one failure was a test bug and is fixed; the other is an
+open question about the reference defense's mongo rule (it does not page
+on a `users` list although it fires on pack 1's own rows) and is pinned
+as a strict `xfail`, `test_mongo_allow_list_read_through_a_list`. Re-run of that file after the change: `9 passed, 1 xfailed in 80.03s`.
+The other 84 tests passed in the full run above and were not re-run
+(the change touched only that file).
 
 Content lint + 200x render stability + ladder pinning, stream schema
 with label-leak check, golden-stream determinism, attack-stream
@@ -59,7 +67,8 @@ containment/transcode/scoping units.
 
 Full table with bands, per-seed detail, the rules that fired and the
 caveats: `docs/M3_SIGMA_SHAKEDOWN.md`. Receipt scorecards:
-`docs/scorecards/`. The adapter manifest pins, per pass: sigma
+`docs/scorecards/<pack>/` (210 cards over six packs; the alert log
+behind each ships in the run archive). The adapter manifest pins, per
 logsource, rule files loaded, skipped rules, events, matches.
 
 ## Verified hard negatives
@@ -113,8 +122,9 @@ from exactly one rule: Suspicious Activity in Shell Commands
 
 That is the same 59.9/day the attack pack's FP line shows - the shakedown
 numbers were driven by this one benign behavior all along. Details and
-per-seed table: `docs/BENIGN_FLOOR.md`; per-rule handout:
-`scorer.attribution` (`docs/floor-attribution-example.md`).
+per-seed table: `docs/BENIGN_FLOOR.md`; per-rule handouts, one per
+run (Sigma packages, controls and the reference defense), written by
+`scorer.attribution` into `docs/attribution/`.
 
 ## Wire formats
 

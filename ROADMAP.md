@@ -14,45 +14,78 @@ has a receipt (a number, a file, or a CI gate), never a vibe.
 | M3 | First proof: real SigmaHQ packages scored through `sigma match` across seeds/scopes | **done** | `docs/M3_SIGMA_SHAKEDOWN.md`: 5 seeds x 3 packages x 2 scopes + controls, all scorecards receipt-pinned |
 | M4 | Audience: tagged release + launch post | **in progress** | launch post draft in `docs/LAUNCH_POST.md` (never published without the owner's explicit go) |
 | M5 | v0.2 hardening: stream v0.2 with provenance + impact ladder, rubric_v2, verify script, sigma adapter, multi-seed variance | **done** | CHANGELOG v0.2.0-alpha; 24 tests; fidelity 10/10 on 42 seeds |
+| M5b | v0.3.0-alpha: verifiable leaderboard (210 receipted cards + offline run archive), submission protocol, timing-robustness sweep | **built locally, not pushed** | `docs/leaderboard.md`, `dwellbench-v0.3.0-alpha-runs.tar.xz`, `docs/SUBMIT.md`, `docs/TIMING_ROBUSTNESS.md`; tag and GitHub release still to do |
 | M6 | Community: external packs and scorecards accepted via the fidelity gate | later | leaderboard with non-owner rows |
 
 ## Publish (M4)
 
-The repo is already on GitHub (`Dalfino/dwellbench`). Every release is a
-tag + zip + the shakedown doc; the launch post ships only as a draft file
+The repo is already on GitHub (`Dalfino/dwellbench`). Every release is
+a tag + zip + the shakedown doc; the launch post ships only as a draft file
 until the owner says "publish".
+
+v0.3.0-alpha is built but not published: no push, tag or GitHub release
+was made from the build environment, which has no credential configured.
+The runs archive and `docs/RELEASE_NOTES_v0.3.0-alpha.md` are ready.
 
 ## Ideas checklist
 
-### v0.3 candidates (next)
+### Shipped in v0.3.0-alpha
 
-- [ ] Webhook event-identity contract (signed `seq`, server-side receipt)
-- [ ] Syslog (RFC 5424) and OpenTelemetry OTLP emitters
-- [ ] Bursty timing-ensemble member calibrated on published burst statistics
-- [ ] Auditd PATH/AVC transcode (file-audit rules)
-- [ ] Per-rule FP attribution view (which benign behaviors feed which rules)
+- [x] Webhook event-identity contract (signed `seq`, server-side receipt):
+  `adapters/webhook.py`, `docs/CONTRACT.md`
+- [x] Syslog (RFC 5424) and OpenTelemetry OTLP emitters: `adapters/wire.py`
+- [x] Per-rule FP attribution view (which benign behaviors feed which
+  rules): `scorer/attribution.py`, 35 handouts in `docs/attribution/`
+- [x] Verifiable leaderboard: 210 receipted cards, offline run archive
+  (`tools/verify_published.py`), submission protocol (`docs/SUBMIT.md`),
+  timing-robustness sweep (`docs/TIMING_ROBUSTNESS.md`)
+
+### v0.4 candidates (next)
+
+- [ ] rubric_v3: price alert volume on attacker rows and alerts below
+  HIGH on benign rows. Under rubric_v2 the reference defense scores 99
+  while paging about 23,000 times per seed (`docs/SUBMIT.md`).
+- [ ] Maintainer-run submissions: leaderboard seeds held back or salted,
+  so a self-run card cannot be tuned on the seeds it is scored on
+- [ ] CI split: `ci.yml` (tests) + `fidelity.yml` (42-seed gate over all
+  three packs), then the CI and fidelity badges in the README
+- [ ] Bursty timing-ensemble member calibrated on published burst
+  statistics (the probe model `anchored-jitter-burst-v1` is not published)
+- [ ] Auditd file-watch PATH and AVC records (the exec-row transcode
+  ships SYSCALL, EXECVE, PATH and CWD)
 - [ ] Hard jsonschema gate in CI (currently optional dependency)
+- [ ] Publish v0.3.0-alpha: push, tag, GitHub release with the runs
+  archive and the source zip. The assets are built locally; no
+  credential is configured in the build environment
 
 ### Pack expansion
 
-- [ ] Pack #2 from a second published intrusion (same anchor discipline)
-- [ ] Pure-benign pack: zero attack events, the false-positive torture test
+- [x] Pack #2 from a second published intrusion (same anchor discipline):
+  `packs/openai-2026-07`, 14 rungs (`docs/PACK2.md`)
+- [x] Pure-benign pack: zero attack events, the false-positive torture
+  test: `packs/hf-2026-07-benign-floor` (`docs/BENIGN_FLOOR.md`)
 - [ ] Long-horizon pack: dwell measured in weeks, not days
-- [ ] Pack variant tool: same anchors, different timing model seeds
+- [x] Pack variant tool: same anchors, different timing model seeds:
+  `tools/variant.py`; front, back and sessions cadences
+  (`docs/TIMING_ROBUSTNESS.md`)
 
 ### Adoption (from the report's ch10 plan)
 
 - [x] Lead the launch post with the first measured numbers (drafted, unpublished)
 - [ ] One-page factsheet with the three-clocks graphic for social
 - [ ] Pitch rule-pack maintainers with the in-process adapter (zero infra for them)
-- [ ] "Confess your late_by" framing: invite teams to publish their own scorecards
+- [x] "Confess your late_by" framing: invite teams to publish their own
+  scorecards - submission protocol and worked example in `docs/SUBMIT.md`;
+  no outreach sent yet
 - [ ] CI badge + fidelity-passing badge in the README
 
 ### Fidelity & reputation (ch11 discipline)
 
 - [x] Scorecard verifier: `python -m scorer.verify` recomputes receipts, says PASS/FAIL
 - [x] Multi-seed median + band on every shakedown row
-- [ ] Variance disclosure column on the public leaderboard page
+- [x] Variance disclosure column on the public leaderboard page:
+  every row carries a `[min - max]` band across seeds
+  (`docs/leaderboard.md`, offline until the repo is pushed)
 - [ ] Third-party pack review checklist for M6 acceptance
 
 ## What the bench deliberately does not chase

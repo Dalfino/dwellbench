@@ -13,7 +13,7 @@ jobs:
       - run: pip install pyyaml pytest jsonschema
       - name: golden streams, fidelity, scoring, adapter units
         run: pytest -q
-      - name: CLI emit + fidelity gate (the CI gate itself)
+      - name: CLI emit + fidelity gate (seed 11)
         run: |
           python -m engine.emitter --pack packs/hf-2026-07 --seed 11 --out runs/stream.jsonl
           python -m engine.fidelity --pack packs/hf-2026-07 --stream runs/stream.jsonl

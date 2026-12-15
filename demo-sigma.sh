@@ -39,6 +39,6 @@ python3 -m adapters.inproc_sigma --pack packs/hf-2026-07 --stream runs/stream.js
     --rules "$RULES" --sigma-bin "$SIGMA_BIN" --scope all --out runs/adapter-$PKG
 python3 -m scorer.score --pack packs/hf-2026-07 --stream runs/stream.jsonl \
     --alerts runs/adapter-$PKG/alerts.jsonl --manifest runs/adapter-$PKG/manifest.json \
-    --seed "$SEED" --out runs/scorecard-sigma-$PKG.md
+    --seed "$SEED" --label "sigma-$PKG" --out runs/scorecard-sigma-$PKG.md
 echo; echo "=== sigma $PKG scorecard (seed $SEED) ==="
 cat runs/scorecard-sigma-$PKG.md

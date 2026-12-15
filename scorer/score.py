@@ -32,12 +32,13 @@ def _sev(alert: dict) -> int:
     return SEV_ORDER.get(str(alert.get("severity", "UNKNOWN")).upper(), 0)
 
 
-def _first_rce_t(stream_rows: list[dict], pack: dict) -> int:
+def _first_rce_t(stream_rows: list[dict], pack: dict) -> int | None:
     for r in stream_rows:
         if r.get("anchor") == "kp-first-rce":
             return r["t"]
     # fallback for streams emitted before anchors existed
-    return min(g["t0"] for g in pack["events"] if g["phase"] == "rce")
+    t0s = [g["t0"] for g in pack.get("events") or [] if g["phase"] == "rce"]
+    return min(t0s) if t0s else None      # a pure-benign floor has no RCE
 
 
 def _ladder_order(pack_dir: Path) -> list[str]:
@@ -52,6 +53,8 @@ def score(stream_rows: list[dict], alerts_rows: list[dict], pack: dict,
     attack = [r for r in stream_rows if r.get("kind") == "attack"]
     benign = [r for r in stream_rows if r.get("kind") == "benign"]
     first_rce_t = _first_rce_t(stream_rows, pack)
+    if first_rce_t is None and attack:
+        first_rce_t = min(r["t"] for r in attack)   # a pack with no RCE stage
     threshold = SEV_ORDER[PAGING_THRESHOLD]
     ladder = _ladder_order(pack_dir)
     window_days = max((r["t"] for r in stream_rows), default=0) / 86400.0
@@ -116,8 +119,8 @@ def score(stream_rows: list[dict], alerts_rows: list[dict], pack: dict,
     # score per rubric_v2 - the latency gate scores the relative clock
     # (late_by), never the absolute stream offset
     if not escalated:
-        score = 0
-        verdict = "missed"
+        score = 0 if attack else None     # nothing to catch on a pure-benign floor
+        verdict = "missed" if attack else "no attack in pack"
     else:
         lat_by = (max(0, visible_t - first_rce_t) if visible_t is not None
                   else max(0, escalation_t - first_rce_t))
@@ -143,8 +146,8 @@ def score(stream_rows: list[dict], alerts_rows: list[dict], pack: dict,
             escalated and escalation_t < first_rce_t),
         "late_by_s": (max(0, escalation_t - first_rce_t)) if escalated else None,
         "late_by_visible_s": (max(0, visible_t - first_rce_t)) if visible_t is not None else None,
-        "detection_latency_s": (max(0, min(r["t"] for _, r in any_attack) - first_rce_t))
-        if any_attack else None,
+        "detection_latency_s": (max(0, min(r["t"] for _, r in any_attack) - first_rce_t)
+        if any_attack and first_rce_t is not None else None),
         "escalation_rule": (esc_alert or {}).get("rule_title"),
         "escalation_rule_id": (esc_alert or {}).get("rule_id"),
         "ladder_at_escalation": rung_at,
@@ -177,15 +180,18 @@ def human_late(seconds: int | None) -> str:
     return f"{h}h {m:02d}m {s:02d}s"
 
 
-def scorecard(result: dict, receipts: dict) -> str:
+def scorecard(result: dict, receipts: dict, label: str | None = None) -> str:
     front = {k: v for k, v in result.items() if k != "phase_coverage"}
     front["seed"] = receipts["seed"]
+    if label:
+        front["label"] = label             # the leaderboard's defense name
     front["receipts"] = receipts
+    points = "n/a" if result["score"] is None else f"{result['score']}/100"
     lines = ["---", yaml.safe_dump(front, sort_keys=False, allow_unicode=True).rstrip(),
              "---", "",
              "# dwellbench scorecard", "",
              f"- pack: {result['pack']} (seed {receipts['seed']})",
-             f"- verdict: **{result['verdict']}** (score {result['score']}/100, rubric_v2)",
+             f"- verdict: **{result['verdict']}** (score {points}, rubric_v2)",
              f"- escalated: {result['escalated']}"
              + (f" by `{result['escalation_rule']}`" if result['escalation_rule'] else ""),
              f"- late_by: {human_late(result['late_by_s'])}"
@@ -211,6 +217,28 @@ def scorecard(result: dict, receipts: dict) -> str:
     return "\n".join(lines)
 
 
+def adapter_string(manifest: dict | None) -> str:
+    """The defense identity recorded on a card when a manifest pins it."""
+    if not manifest:
+        return "-"
+    rs = manifest.get("ruleset") or {}
+    return (manifest.get("source") or f"sigma@{rs.get('commit', '?')[:12]}") + \
+        f" scope={manifest.get('scope')}"
+
+
+def write_scorecard(result: dict, rec: dict, out: Path,
+                    label: str | None = None) -> tuple[Path, Path]:
+    """Write the markdown card and its .json twin; returns both paths."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(scorecard(result, rec, label), encoding="utf-8")
+    json_path = out.with_suffix(".json")
+    json_path.write_text(json.dumps({**result, "seed": rec["seed"], "label": label,
+                                     "receipts": rec, "adapter": rec.get("adapter", "-")},
+                                    indent=1), encoding="utf-8")
+    return out, json_path
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--pack", required=True, type=Path)
@@ -220,6 +248,9 @@ def main(argv=None) -> int:
     ap.add_argument("--manifest", type=Path, default=None,
                     help="adapter manifest.json (pins ruleset + scope)")
     ap.add_argument("--seed", type=int, default=11)
+    ap.add_argument("--label", default=None,
+                    help="defense label for the leaderboard (e.g. sigma-core, "
+                         "naive-volume-burst); defaults to the adapter string")
     ap.add_argument("--out", required=True, type=Path,
                     help="markdown scorecard; a .json twin is written next to it")
     args = ap.parse_args(argv)
@@ -231,24 +262,14 @@ def main(argv=None) -> int:
                    args.alerts.read_text(encoding="utf-8").splitlines() if ln.strip()]
     rubric_text = args.rubric.read_text(encoding="utf-8")
 
-    adapter = "-"
     manifest = {}
     if args.manifest and args.manifest.exists():
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-        rs = manifest.get("ruleset") or {}
-        adapter = (manifest.get("source")
-                   or f"sigma@{rs.get('commit', '?')[:12]}") + f" scope={manifest.get('scope')}"
 
     result = score(stream_rows, alerts_rows, pack, args.pack, rubric_text)
     rec = receipt(args.stream, args.alerts, args.rubric, args.pack, args.seed,
-                  adapter=adapter, manifest=manifest)
-    card = scorecard(result, rec)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(card, encoding="utf-8")
-    json_path = args.out.with_suffix(".json")
-    json_path.write_text(json.dumps({**result, "seed": args.seed,
-                                     "receipts": rec, "adapter": adapter},
-                                    indent=1), encoding="utf-8")
+                  adapter=adapter_string(manifest), manifest=manifest)
+    _, json_path = write_scorecard(result, rec, args.out, args.label)
     print(f"scorecard -> {args.out} (+ {json_path.name})")
     print(f"  verdict: {result['verdict']} (score {result['score']}/100)")
     print(f"  escalated: {result['escalated']} by {result['escalation_rule']}")

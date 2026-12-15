@@ -31,8 +31,11 @@ Event shape (v0.2 stream):
 - The adapter path (`adapters/inproc_sigma.py`) shows the reference
   pipeline: strip labels, split per logsource, match, join, alert.
 
-## v0.3 (declared)
+## v0.3.0-alpha (shipped)
 
-Native syslog (RFC 5424) and OpenTelemetry OTLP emitters, so collectors
-ingest over the network without a file tail. The JSONL channel stays the
-golden-stream reference for byte-identical determinism tests.
+`adapters.wire --format syslog|otlp` converts any stream to RFC 5424
+syslog lines or an OTLP logs-export JSON body, label-stripped, with event
+identity (`seq`) in the structured data / attributes. The JSONL channel
+stays the golden-stream reference for byte-identical determinism tests.
+The submission steps are in `docs/SUBMIT.md`; the event-identity contract
+in `docs/CONTRACT.md`.

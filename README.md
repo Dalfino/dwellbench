@@ -1,6 +1,7 @@
 # dwellbench
 
 [![ci](https://github.com/Dalfino/dwellbench/actions/workflows/ci.yml/badge.svg)](https://github.com/Dalfino/dwellbench/actions/workflows/ci.yml)
+[![fidelity](https://github.com/Dalfino/dwellbench/actions/workflows/fidelity.yml/badge.svg)](https://github.com/Dalfino/dwellbench/actions/workflows/fidelity.yml)
 
 **An open machine-speed intrusion replay wind tunnel.** It replays the
 reconstructed telemetry of documented intrusions - above all a July 2026
@@ -54,6 +55,33 @@ bands in `docs/M3_SIGMA_SHAKEDOWN.md`, ruleset pinned to SigmaHQ
 
 Numbers behind both: `docs/M3_SIGMA_SHAKEDOWN.md` (attack), `docs/BENIGN_FLOOR.md` (false positives on a never-attacked platform: 59.9 HIGH+ pages/day, all from one rule).
 
+## The leaderboard (v0.3.0-alpha)
+
+210 scorecards - three packs, five seeds (3, 7, 11, 23, 42), three
+SigmaHQ packages in two scopes, three controls, a reference defense and
+three timing variants - are published in `docs/scorecards/` with the
+alert log behind every number. `docs/leaderboard.md` is rebuilt from
+those cards only, and the release archive verifies offline:
+
+```sh
+tar -xf dwellbench-v0.3.0-alpha-runs.tar.xz
+python tools/verify_published.py --runs runs     # 210 cards, no sigma-cli, no network
+```
+
+| pack | defense | escalated | late_by | HIGH+ per day on benign rows | score |
+|---|---|---|---|---|---|
+| hf-2026-07 | SigmaHQ core | 5/5 | 2h05m29s | 59.9 | 40 |
+| hf-2026-07 | naive volume-burst control | 5/5 | 3h35m00s | 1.56 | 61 [41 - 72] |
+| hf-2026-07 | reference defense (pack-informed) | 5/5 | 7 s | 0 | 99 |
+| openai-2026-07 | every SigmaHQ package | 0/5 | never | 4.0 - 7.5 | 0 |
+| openai-2026-07 | reference defense (pack-informed) | 5/5 | 0 s | 0 | 76 [75 - 76] |
+
+The reference defense's rules were written from the packs' own published
+quotes and tuned on the benign floor in-sample. It is an upper bound for
+a defender who read the report, **not** comparable with out-of-the-box
+rules (`docs/SUBMIT.md`), and its 99 is quiet only where rubric_v2
+looks: it still emits about 23,000 alerts per seed.
+
 Two packs ship: `packs/hf-2026-07` (the HF timeline's 16,522-event
 volume model) and `packs/openai-2026-07` (the OpenAI report's recovered
 chain - 1,520 events, 54/54 verbatim quotes, 14-rung ladder). Pack 2's
@@ -66,9 +94,11 @@ Artifactory steps are structurally unseen (`docs/PACK2.md`).
 1. [x] One-command offline run: `sh demo.sh` (after `pip install pyyaml`)
 2. [x] One-command real-stack run: `sh demo-sigma.sh bootstrap` then `sh demo-sigma.sh core 11`
 3. [x] Reproducibility: seeded emitter, pinned pack numbers, fidelity gate (10 claims), re-fetchable sources (`fetch_sources.py`)
-4. [x] Tests + CI: 24 tests - golden streams, multi-seed fidelity, scorer math, adapter units
+4. [x] Tests + CI: golden streams, multi-seed fidelity, scorer math,
+   adapter units, the signed receipt chain, variants, aggregation, submission
 5. [x] Real-stack scorecards with receipts (tool versions + ruleset pin in every manifest): `docs/M3_SIGMA_SHAKEDOWN.md`
-6. [x] License + tag: MIT, `v0.2.0-alpha`
+6. [x] License + tag: MIT, `v0.2.0-alpha` tagged; `v0.3.0-alpha`
+   built locally (release archive + notes), tag and release not pushed
 
 ## Quickstart
 
@@ -83,6 +113,7 @@ Real stack (sigma-cli in a pinned venv, bootstrapped for you):
 sh demo-sigma.sh bootstrap       # once: .dwb/venv with sigma-cli 4.2.0
 sh demo-sigma.sh core 11         # emit -> SigmaHQ core -> scorecard
 sh demo-benign.sh core 11        # the FP floor: 4.5 days, zero attacks
+sh examples/submit_reference.sh 11 # the full third-party intake, signed webhook included
 ```
 
 Wire formats for real ingestion (RFC 5424 syslog, OTLP logs export):
@@ -106,10 +137,14 @@ python -m scorer.verify --pack packs/hf-2026-07 --stream runs/stream.jsonl \
     --alerts runs/adapter/alerts.jsonl --scorecard runs/scorecard-sigma-core.json
 ```
 
-Bring your own defense: point its paging hook at the webhook receiver
-(`python adapters/webhook.py --out runs/alerts.jsonl`; include the `seq`
-of the stream row to win a clock), or ingest the JSONL into your SIEM
-(see `adapters/logsink.md`).
+Bring your own defense: hand it the label-free wire stream
+(`python -m adapters.wire --stream runs/stream.jsonl --format jsonl`),
+point its paging hook at the signed webhook receiver (every POST carries
+`X-DWB-Signature`; include the `seq` of the stream row to win a clock),
+score with `scorer.score --label`, and verify with
+`scorer.verify --receipts --reemit`. Step by step in `docs/SUBMIT.md`,
+the channel contract in `docs/CONTRACT.md`, SIEM ingestion in
+`adapters/logsink.md`.
 
 ## How a score is made
 
@@ -141,6 +176,11 @@ of the stream row to win a clock), or ingest the JSONL into your SIEM
 | `scorer/` | rubric_v2, seq-join scorer, verify script, SHA-256 receipts |
 | `baselines/` | do-nothing, naive volume burst, alert-everything controls |
 | `leaderboard/` | offline static index builder |
+| `docs/leaderboard.md`, `docs/scorecards/` | the leaderboard and the 210 cards it is built from |
+| `docs/SUBMIT.md`, `docs/CONTRACT.md` | third-party intake and the signed event-identity contract |
+| `tools/` | `shakedown.py` (multi-seed sweeps), `variant.py` (timing variants), `verify_published.py`, `sigma_ruleset.py` |
+| `examples/` | the frozen reference defense and its end-to-end submission script |
+| `docs/attribution/` | per-rule false-positive handouts: rule, benign behavior, rate |
 | `tests/` | content lint/render, stream schema + label-leak, multi-seed fidelity, scorer, adapter units |
 | `.github/workflows/ci.yml` | pytest + fidelity gate + offline demo loop |
 
@@ -153,19 +193,26 @@ of the stream row to win a clock), or ingest the JSONL into your SIEM
 - **`ladder_at_escalation`** - the deepest rung of the 13-rung impact
   ladder reached before escalation. No escalation = the final rung.
 
-## Honest limits (v0.2.0-alpha)
+## Honest limits (v0.3.0-alpha)
 
 - Reconstructions are models of published anchor points, not captured
   traffic; every keypoint is pinned to a published timestamp (verbatim or
   bracketed), interiors are seeded; 3,376 attack events per seed carry
   text published verbatim, the rest are modeled in the published format.
-- The auditd pass emits SYSCALL+EXECVE records only - PATH/AVC audit
-  records are not modeled.
-- Six stream logsources (`app`, `ts`, `mongo`, `hfapi`, `broker`,
-  `harness`) have no SigmaHQ logsource; they are counted as unmapped in
-  every adapter manifest, never silently dropped.
-- Webhook alerts without `seq` count as volume but win no clock (v0.3
-  adds a signed event-identity contract).
+- The auditd pass transcodes each exec row into SYSCALL, EXECVE, PATH
+  and CWD records; file-watch PATH and AVC records are not modeled.
+- Stream logsources without a SigmaHQ pass (`app`, `ts`, `mongo`,
+  `hfapi`, `broker`, `harness`, and `artifactory` in pack 2) are
+  counted as unmapped in every adapter manifest, never silently dropped.
+  The list is derived from the stream; before v0.3.0-alpha a hard-coded
+  list let pack 2's Artifactory rows vanish uncounted.
+- rubric_v2 does not price alert volume on attacker rows, nor any alert
+  below HIGH on benign rows. A defense can buy a high score with
+  MEDIUM noise; read `alerts_total` and `fp_on_benign` on every card.
+- A self-run scorecard cannot prove a defense did not peek at labels:
+  the packs and the leaderboard seeds are public. Third-party cards are
+  claims with evidence until the defense is run through
+  `tools/shakedown.py --defense`.
 - Severity is whatever the ruleset says; dwellbench never regrades.
 - What the bench does not measure: prevention, endpoint EDR telemetry,
   and any proprietary stack whose internals were never published.

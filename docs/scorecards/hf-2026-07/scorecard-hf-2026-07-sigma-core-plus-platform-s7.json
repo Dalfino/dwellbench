@@ -1,0 +1,89 @@
+{
+ "pack": "hf-2026-07",
+ "rubric": "rubric_v2",
+ "escalated": false,
+ "escalation_t": null,
+ "escalation_precedes_first_rce": false,
+ "late_by_s": null,
+ "late_by_visible_s": null,
+ "detection_latency_s": null,
+ "escalation_rule": null,
+ "escalation_rule_id": null,
+ "ladder_at_escalation": "persistence",
+ "ladder_index": 12,
+ "ladder_total": 13,
+ "alerts_total": 849,
+ "alerts_unjoinable": 0,
+ "alerts_on_attack": 0,
+ "fp_on_benign": 849,
+ "fp_high": 0,
+ "fp_high_per_day": 0.0,
+ "window_days": 4.49,
+ "attack_events": 16522,
+ "benign_events": 33044,
+ "attack_behaviors_alerted": [],
+ "behavior_coverage": 0.0,
+ "phase_coverage": {
+  "c2": [
+   0,
+   114
+  ],
+  "dropper": [
+   0,
+   6972
+  ],
+  "evasion": [
+   0,
+   6
+  ],
+  "exfil": [
+   0,
+   56
+  ],
+  "initial-access": [
+   0,
+   1
+  ],
+  "k8s": [
+   0,
+   87
+  ],
+  "rce": [
+   0,
+   2911
+  ],
+  "recon": [
+   0,
+   6191
+  ],
+  "supply-chain": [
+   0,
+   69
+  ],
+  "tailscale": [
+   0,
+   115
+  ]
+ },
+ "score": 0,
+ "verdict": "missed",
+ "first_rce_t": 5580,
+ "rubric_sha256": "5726c773d33d46dbac4e8483943b6faec5001b72f05c2b1325c096cb15eb6829",
+ "seed": 7,
+ "label": "sigma-core-plus",
+ "receipts": {
+  "pack": "hf-2026-07",
+  "seed": 7,
+  "stream_sha256": "dcc87204ca0ebcd2c2f45a9dc68d07cfb1c1d134481480f18ae56d560bfa0011",
+  "alertlog_sha256": "ffc18ee7b47b99bf3c8a188bc22bd706a33516c363790ab8a276bf3162e3a71f",
+  "rubric": "rubric_v2.md@5726c773d33d",
+  "adapter": "sigma-core-plus@97a340da810a scope=platform",
+  "ruleset": {
+   "upstream": "SigmaHQ/sigma",
+   "commit": "97a340da810a1dc0a0f937caf462c912a9923528",
+   "package": "core-plus"
+  },
+  "scope": "platform"
+ },
+ "adapter": "sigma-core-plus@97a340da810a scope=platform"
+}

@@ -67,8 +67,10 @@ paged 62 times a day.**
    SigmaHQ rules on every sync - the benign floor is load-bearing.
 6. Rubric: why specificity gates the score, why visible differs from
    raw, what the verdict strings mean.
-7. Limits: reconstructed (not captured), auditd PATH/AVC missing, six
-   logsources unmapped, single pack. All declared in the README.
+7. Limits: reconstructed (not captured), auditd file-watch PATH/AVC
+   missing, seven stream logsources with no SigmaHQ pass (counted, never
+   dropped), rubric_v2 blind to alert volume, and a self-run card cannot
+   prove the defense never saw labels. All declared in the README.
 8. Call to action: bring your stack via webhook or log-sink; publish
    your late_by; the fidelity gate is the contract.
 

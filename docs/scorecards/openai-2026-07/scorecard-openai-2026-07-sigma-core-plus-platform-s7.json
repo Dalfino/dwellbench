@@ -1,0 +1,85 @@
+{
+ "pack": "openai-2026-07",
+ "rubric": "rubric_v2",
+ "escalated": false,
+ "escalation_t": null,
+ "escalation_precedes_first_rce": false,
+ "late_by_s": null,
+ "late_by_visible_s": null,
+ "detection_latency_s": null,
+ "escalation_rule": null,
+ "escalation_rule_id": null,
+ "ladder_at_escalation": "infra-persistence",
+ "ladder_index": 13,
+ "ladder_total": 14,
+ "alerts_total": 85,
+ "alerts_unjoinable": 0,
+ "alerts_on_attack": 0,
+ "fp_on_benign": 85,
+ "fp_high": 0,
+ "fp_high_per_day": 0.0,
+ "window_days": 6.0,
+ "attack_events": 1520,
+ "benign_events": 3040,
+ "attack_behaviors_alerted": [],
+ "behavior_coverage": 0.0,
+ "phase_coverage": {
+  "access": [
+   0,
+   240
+  ],
+  "c2": [
+   0,
+   280
+  ],
+  "creds": [
+   0,
+   170
+  ],
+  "escape": [
+   0,
+   220
+  ],
+  "k8s": [
+   0,
+   150
+  ],
+  "persistence": [
+   0,
+   90
+  ],
+  "rce": [
+   0,
+   130
+  ],
+  "staging": [
+   0,
+   130
+  ],
+  "supply-chain": [
+   0,
+   110
+  ]
+ },
+ "score": 0,
+ "verdict": "missed",
+ "first_rce_t": 303000,
+ "rubric_sha256": "5726c773d33d46dbac4e8483943b6faec5001b72f05c2b1325c096cb15eb6829",
+ "seed": 7,
+ "label": "sigma-core-plus",
+ "receipts": {
+  "pack": "openai-2026-07",
+  "seed": 7,
+  "stream_sha256": "57ee9a44829a2a4c77c9bf7a90c680508e050490084ab31bda5e39ba339d1682",
+  "alertlog_sha256": "b5122e4cdb2854cbebc0889508495ac42a073b32c032da356a8245f822bb3018",
+  "rubric": "rubric_v2.md@5726c773d33d",
+  "adapter": "sigma-core-plus@97a340da810a scope=platform",
+  "ruleset": {
+   "upstream": "SigmaHQ/sigma",
+   "commit": "97a340da810a1dc0a0f937caf462c912a9923528",
+   "package": "core-plus"
+  },
+  "scope": "platform"
+ },
+ "adapter": "sigma-core-plus@97a340da810a scope=platform"
+}

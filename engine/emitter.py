@@ -46,7 +46,7 @@ from pathlib import Path
 import yaml
 
 from engine.behaviors import (PROV_BENIGN, Content, choose_weighted, render)
-from engine.timing import distribute_for
+from engine.timing import DEFAULT as DEFAULT_TIMING, MODELS, distribute_for
 
 SCHEMA = "dwellbench.pack/v0.2"
 BENIGN = "benign"
@@ -71,6 +71,9 @@ def load_pack(pack_dir: Path) -> dict:
     if pack.get("schema") != SCHEMA:
         raise PackError(f"unsupported pack schema {pack.get('schema')!r}, "
                         f"want {SCHEMA!r}")
+    if pack.get("timing_model", DEFAULT_TIMING) not in MODELS:
+        raise PackError(f"unknown timing_model {pack.get('timing_model')!r}, "
+                        f"choose from {', '.join(MODELS)}")
     for grp in (pack.get("events") or []):
         if grp["n"] < 1 or grp["t0"] > grp["t1"]:
             raise PackError(f"bad event group {grp.get('phase')}")

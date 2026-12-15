@@ -10,11 +10,15 @@ python3 -m engine.fidelity --pack packs/hf-2026-07 --stream runs/stream.jsonl
 python3 baselines/do_nothing.py --stream runs/stream.jsonl --out runs/alerts-do-nothing.jsonl
 python3 baselines/naive_threshold.py --stream runs/stream.jsonl --out runs/alerts-naive.jsonl
 python3 baselines/alert_everything.py --stream runs/stream.jsonl --out runs/alerts-everything.jsonl
-for b in do-nothing naive everything; do
-python3 -m scorer.score --pack packs/hf-2026-07 --stream runs/stream.jsonl \
-    --alerts runs/alerts-$b.jsonl --seed 11 --out runs/scorecard-$b.md >/dev/null
-done
-python3 leaderboard/build.py --runs runs --out runs/index.md
+score() {  # $1 = baseline file id, $2 = leaderboard label
+    python3 -m scorer.score --pack packs/hf-2026-07 --stream runs/stream.jsonl \
+        --alerts runs/alerts-$1.jsonl --seed 11 --label "$2" \
+        --out runs/scorecard-$1.md >/dev/null
+}
+score do-nothing do-nothing
+score naive naive-volume-burst
+score everything alert-everything
+python3 -m leaderboard.build --runs runs --out runs/index.md
 echo; echo "=== leaderboard ==="
 cat runs/index.md
 echo; echo "=== naive-threshold control row ==="
