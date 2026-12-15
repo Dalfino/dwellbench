@@ -42,16 +42,22 @@ def main() -> int:
     ap.add_argument("--seeds", type=seeds_arg, default=seeds_arg("1-42"))
     args = ap.parse_args()
     n_checked = 0
-    for pack in args.packs:
-        pack_dir = REPO / "packs" / pack
-        if not pack_dir.exists():
-            print(f"fidelity gate: no such pack {pack}")
-            return 1
-        tmp = Path(tempfile.mkdtemp(prefix="dwb-gate-"))
-        try:
+    with tempfile.TemporaryDirectory(prefix="dwb-gate-") as work:
+        work = Path(work)
+        # Timing variants (hf-2026-07-front, ...) are derived packs, not
+        # directories under packs/ - resolve them through the same
+        # machinery verify_published uses, or the CI gate can never see them.
+        from tools.verify_published import pack_dir_for
+        for pack in args.packs:
+            try:
+                pack_dir = pack_dir_for(pack, work / "variants")
+            except SystemExit as exc:
+                print(f"fidelity gate: {exc}")
+                return 1
+            tmp = work / "streams"
+            tmp.mkdir(parents=True, exist_ok=True)
             streams = emit_streams(pack_dir, args.seeds, tmp)
             n_checked += len(streams)
-        finally:
             shutil.rmtree(tmp, ignore_errors=True)
     print(f"fidelity gate PASSED: {len(args.packs)} packs x {len(args.seeds)} seeds "
           f"= {n_checked} streams, every claim held")

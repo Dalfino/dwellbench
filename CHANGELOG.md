@@ -32,6 +32,13 @@ The wave that closes the named gap and opens the standard.
   the CI gate list. Engine change: `to_offset` accepts absolute
   YYYY-MM-DD stamps for multi-year windows (packs 1/2 unaffected -
   full suite green).
+- **CI fix** (`tools/fidelity_gate.py`): the timing-variant gate step
+  ("leaderboard seeds on hf-2026-07-front/back/sessions") could never
+  pass as shipped in v0.4.0-alpha - the gate looked for variant packs
+  under `packs/` and they are derived, not stored. The gate now derives
+  variants through the same machinery as `tools/verify_published.py`;
+  the exact failing CI step passes locally (15 streams, 10/10 claims
+  per stream) and the main 42-seed gate is unaffected.
 - **Meta-analysis** (`tools/meta_analysis.py`, `docs/META-ANALYSIS.md`,
   three charts): the late_by distribution across timing variants, the
   noise-vs-quality frontier with its empty upper-left corner, and the
