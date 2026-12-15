@@ -1,0 +1,89 @@
+name: "dwellbench score"
+description: >
+  Score a defense against dwellbench packs on every push or PR and
+  attach the receipted scorecard. Your defense must expose a callable
+  module:function that takes label-free wire rows and returns alert
+  dicts with at least `seq` and `severity` (docs/SUBMIT.md).
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  defense:
+    description: "module:callable, importable from the repo checkout (e.g. defenses.my_rules:evaluate)"
+    required: true
+  pack:
+    description: "pack id (hf-2026-07, hf-2026-07-benign-floor, openai-2026-07)"
+    required: false
+    default: "hf-2026-07"
+  seed:
+    description: "stream seed"
+    required: false
+    default: "11"
+  label:
+    description: "name shown on the scorecard"
+    required: false
+    default: "ci defense"
+  packs-ref:
+    description: "git ref, tag or release asset of dwellbench to fetch the packs from"
+    required: false
+    default: "v0.4.0-alpha"
+  upload-scorecard:
+    description: "upload the scorecard as a workflow artifact (true/false)"
+    required: false
+    default: "true"
+
+outputs:
+  score:
+    description: "rubric_v2 score 0-100"
+  verdict:
+    description: "rubric_v2 verdict"
+  late_by_s:
+    description: "seconds between first RCE and first qualifying page"
+
+runs:
+  using: "composite"
+  steps:
+    - shell: bash
+      run: |
+        python -m pip install pyyaml
+        python - <<'PY'
+        import os, subprocess, sys, urllib.request, zipfile
+        from pathlib import Path
+        ref = "${{ inputs.packs-ref }}"
+        root = Path.home() / ".dwb" / ref
+        root.mkdir(parents=True, exist_ok=True)
+        repo = root / "dwellbench"
+        if not (repo / "engine").exists():
+            zip_url = (f"https://github.com/Dalfino/dwellbench/releases/download/"
+                       f"{ref}/dwellbench-{ref}.zip")
+            data = urllib.request.urlopen(zip_url, timeout=120).read()
+            (root / "src.zip").write_bytes(data)
+            with zipfile.ZipFile(root / "src.zip") as z:
+                z.extractall(root)
+        env = dict(os.environ, PYTHONPATH=f"{repo}{os.pathsep}{os.getcwd()}")
+        raise SystemExit(subprocess.call([sys.executable, str(repo / "tools" / "submit.py"),
+            "--defense", "${{ inputs.defense }}",
+            "--pack", "${{ inputs.pack }}",
+            "--seed", "${{ inputs.seed }}",
+            "--label", "${{ inputs.label }}",
+            "--out", "dwellbench-runs"], cwd=os.getcwd(), env=env))
+        PY
+    - id: result
+      shell: bash
+      run: |
+        python - <<'PY'
+        import json, os, pathlib
+        card = json.loads(pathlib.Path("dwellbench-runs/scorecard.json").read_text())
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            for k in ("score", "verdict", "late_by_s"):
+                fh.write(f"{k}={card.get(k)}\n")
+        print(f"dwellbench: score {card.get('score')} verdict {card.get('verdict')} "
+              f"late_by {card.get('late_by_s')}s")
+        PY
+    - if: ${{ inputs.upload-scorecard == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: dwellbench-scorecard
+        path: dwellbench-runs/

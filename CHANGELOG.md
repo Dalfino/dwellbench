@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased (v0.5.0-alpha candidate)
+
+The wave that closes the named gap and opens the standard.
+
+- **rubric_v3 - analyst load priced** (`scorer/rubric_v3.md`,
+  `tools/leaderboard_v3.py`, `docs/leaderboard-v3.md`): the volume
+  meter the AsiaCCS '24 analysis asked for. Computed from the frozen
+  v0.3.0-alpha receipts - no defense re-run, archive untouched, zero
+  disagreements with the shipped cards across all 210 runs. Headlines:
+  pack-informed reference 99 -> 84 (9,683 pages per escalation, 892
+  LOW-MED benign pages/day); sigma-core-plus-plus 34 -> 19; the pack-2
+  reference keeps 71 of 76 (97 pages per escalation is real signal).
+- **SPEC-v1 draft** (`docs/SPEC-v1.md`): the open replay-benchmark
+  standard - pack format, wire schema, determinism, signed intake,
+  computable rubric with volume pricing, one-command offline
+  verification, mandatory honest-limits, and the H1-H3 credibility
+  ladder. dwellbench's own conformance status is declared in the doc.
+- **dwellbench as a GitHub Action** (`action.yml`, `docs/ACTION.md`):
+  any detection repo can score its defense on push/PR, pin a release,
+  and get the receipted scorecard as an artifact. The fetch+run
+  plumbing is smoke-tested against the public release zip with a
+  third-party checkout.
+- **Meta-analysis** (`tools/meta_analysis.py`, `docs/META-ANALYSIS.md`,
+  three charts): the late_by distribution across timing variants, the
+  noise-vs-quality frontier with its empty upper-left corner, and the
+  v2 -> v3 shift. The HTML report carries the v3 table.
+
 ## v0.4.0-alpha (2026-12-15)
 
 The bench learns to defend itself: the intake is hardened, the tests go

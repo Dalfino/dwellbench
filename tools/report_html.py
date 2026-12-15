@@ -108,6 +108,33 @@ def detail(cards: list[dict]) -> str:
     return ("<h2>Every published card</h2><ul>" + "".join(parts) + "</ul>")
 
 
+def v3_table(path: Path) -> str:
+    """The rubric_v3 view, when it has been computed (leaderboard-v3.json)."""
+    if not path.exists():
+        return ""
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    head = ("<tr><th>pack</th><th>defense</th><th>scope</th><th>v2</th>"
+            "<th>burden</th><th>sub-HIGH</th><th>v3</th>"
+            "<th>pages/day</th><th>pages/escalation</th></tr>")
+    body = []
+    for r in rows:
+        def cell(v):
+            return "<td class='num'>-</td>" if v is None else \
+                f"<td class='num'>{v:g}</td>"
+        v3c = ("<td class='num'><b>-</b></td>" if r["score_v3"] is None
+               else f"<td class='num'><b>{r['score_v3']:g}</b></td>")
+        body.append(
+            f"<tr><td>{esc(r['pack'])}</td><td>{esc(r['defense'])}</td>"
+            f"<td>{esc(r['scope'])}</td>{cell(r['score_v2'])}"
+            f"{cell(r['burden'])}{cell(r['subhigh'])}{v3c}"
+            f"{cell(r['pages_per_day'])}{cell(r['pages_per_escalation'])}</tr>")
+    return ("<h2>rubric_v3 — the same runs, with analyst load priced</h2>"
+            f"<div class='tablewrap'><table>{head}{''.join(body)}</table></div>"
+            "<p class='lede'>score_v3 = score_v2 + burden (pages per escalation) "
+            "+ sub-HIGH modifier, computed from the frozen receipts. See "
+            "<code>scorer/rubric_v3.md</code> and <code>docs/META-ANALYSIS.md</code>.</p>")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cards", default=str(REPO / "docs" / "scorecards" / "*" / "*.json"))
@@ -136,11 +163,12 @@ is the noise price on the benign floor. Score 0–100 per
 <code>scorer/rubric_v2.md</code>.</p>
 {table(main_packs, 'Packs')}
 {table(variants, 'Timing variants of hf-2026-07')}
+{v3_table(REPO / 'docs' / 'leaderboard-v3.json')}
 {detail(cards)}
 <footer>Built by <code>tools/report_html.py</code> from the scorecards'
 YAML front matter — medians over seeds, min–max bands under the medians.
-rubric_v2 does not price raw alert volume; read
-<code>docs/SUBMIT.md</code> before quoting a 99.</footer>
+rubric_v2 does not price raw alert volume (rubric_v3 does, as a view);
+read <code>docs/SUBMIT.md</code> before quoting a 99.</footer>
 </main></body></html>
 """
     args.out.write_text(doc, encoding="utf-8")

@@ -52,13 +52,25 @@ hygiene notes are in `SECURITY.md`).
 - [x] `tools/submit.py` (BYO defense in one command), SVG badges,
   benign-noise heatmap, one-file HTML leaderboard report
 
-### v0.4 candidates (next)
+### Shipped in the v0.5.0 wave (unreleased)
 
-- [ ] rubric_v3: price alert volume on attacker rows and alerts below
-  HIGH on benign rows. Under rubric_v2 the reference defense scores 99
-  while paging about 23,000 times per seed (`docs/SUBMIT.md`).
+- [x] rubric_v3: volume + sub-HIGH pricing as an additive view over the
+  frozen receipts (`scorer/rubric_v3.md`, `docs/leaderboard-v3.md`);
+  SPEC conformance level C2
+- [x] SPEC-v1 draft: the open replay-benchmark standard with the
+  conformance ladder (`docs/SPEC-v1.md`)
+- [x] dwellbench as a GitHub Action (`action.yml`, `docs/ACTION.md`),
+  smoke-tested against the public release zip
+- [x] Meta-analysis charts + `docs/META-ANALYSIS.md`; v3 table in the
+  HTML report
+
+### v0.5 candidates (next)
+
+- [ ] rubric_v4: price sub-HIGH noise on *attacker* rows; consider a
+  pages-per-day ceiling gate
 - [ ] Maintainer-run submissions: leaderboard seeds held back or salted,
   so a self-run card cannot be tuned on the seeds it is scored on
+  (SPEC rungs H2/H3)
 - [ ] Bursty timing-ensemble member calibrated on published burst
   statistics (the opt-in probe `anchored-jitter-burst-v1` exists; it is
   not scored in the published sweeps)

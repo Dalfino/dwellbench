@@ -177,8 +177,12 @@ the channel contract in `docs/CONTRACT.md`, SIEM ingestion in
 | `baselines/` | do-nothing, naive volume burst, alert-everything controls |
 | `leaderboard/` | offline static index builder |
 | `docs/leaderboard.md`, `docs/scorecards/` | the leaderboard and the 210 cards it is built from |
+| `docs/leaderboard-v3.md`, `scorer/rubric_v3.md` | rubric_v3: the same runs with analyst load priced (volume meter) |
 | `docs/SUBMIT.md`, `docs/CONTRACT.md` | third-party intake and the signed event-identity contract |
-| `tools/` | `shakedown.py` (multi-seed sweeps), `variant.py` (timing variants), `verify_published.py`, `fidelity_gate.py` (the CI gate), `submit.py` (BYO defense in one command), `leaderboard_badges.py`, `coverage_heatmap.py`, `report_html.py` |
+| `docs/SPEC-v1.md` | the open replay-benchmark standard: pack/wire/receipts/scoring conformance ladder |
+| `docs/META-ANALYSIS.md` | what the 210 cards say collectively, with charts |
+| `action.yml`, `docs/ACTION.md` | dwellbench as a GitHub Action for any detection repo |
+| `tools/` | `shakedown.py` (multi-seed sweeps), `variant.py` (timing variants), `verify_published.py`, `fidelity_gate.py` (the CI gate), `submit.py` (BYO defense in one command), `leaderboard_v3.py` (the v3 view), `meta_analysis.py`, `leaderboard_badges.py`, `coverage_heatmap.py`, `report_html.py` |
 | `examples/` | the frozen reference defense and its end-to-end submission script |
 | `docs/attribution/` | per-rule false-positive handouts: rule, benign behavior, rate |
 | `docs/RESEARCH_LANDSCAPE.md`, `docs/SWOT.md` | the sources behind the niche and the position audit |
