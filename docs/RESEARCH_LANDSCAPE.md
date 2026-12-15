@@ -55,6 +55,18 @@ listed separately at the end and carries no weight. Raw search digests:
    from this timeline; provenance verified 54/54 quotes
    (`docs/EVIDENCE.md`).
 
+4b. **"Wolves in the Repository: A Software Engineering Analysis of
+   the XZ Utils Supply Chain Attack"** - Przymus & Durieux,
+   arXiv:2504.17473 (April 2025).
+   https://arxiv.org/html/2504.17473v1
+   Reconstructs the XZ backdoor as a *process* attack from 1,020
+   commits, 2,944 GitHub events and 307 mailing-list messages into
+   five phases (2021-10-29 first patch through the March 2024
+   discovery), with only eight commits carrying malicious code - the
+   attacker looked like a model contributor. Source #1 for pack 3
+   (`docs/PACK3_CANDIDATES.md`), and the same lesson the receipts
+   chain operationalizes: trust bytes, not reputation.
+
 5. **DARPA Transparent Computing program - Engagement 5 data** -
    darpa-i2o/transparent-computing (GitHub).
    https://github.com/darpa-i2o/transparent-computing
