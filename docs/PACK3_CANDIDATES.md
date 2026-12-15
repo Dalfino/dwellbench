@@ -8,7 +8,7 @@ facts (URL + access date per anchor), reconstructable benign traffic,
 a logsource map the adapters can carry, safety (no exploit code), and
 community relevance.
 
-## Candidate A - xz-2024: the supply-chain backdoor as developer telemetry (recommended)
+## Candidate A - xz-2024-03: the supply-chain backdoor as developer telemetry (recommended)
 
 **Source (opened and verified):** "Wolves in the Repository: A Software
 Engineering Analysis of the XZ Utils Supply Chain Attack" - Przymus &
@@ -66,7 +66,7 @@ Weaker anchors than A; keep as a fallback.
 
 ## Decision
 
-Build **pack 3 = `xz-2024`** on candidate A: scenario with the five
+Build **pack 3 = `xz-2024-03`** on candidate A: scenario with the five
 phases as the ladder, anchors quoted from the arXiv paper's timeline
 (P1 2021-10-29 first patch; P4 release-tarball injections; P5
 2024-02 discovery window with the oss-fuzz abort and the sshd CPU

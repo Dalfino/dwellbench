@@ -86,7 +86,10 @@ hygiene notes are in `SECURITY.md`).
   `packs/openai-2026-07`, 14 rungs (`docs/PACK2.md`)
 - [x] Pure-benign pack: zero attack events, the false-positive torture
   test: `packs/hf-2026-07-benign-floor` (`docs/BENIGN_FLOOR.md`)
-- [ ] Long-horizon pack: dwell measured in weeks, not days
+- [x] Long-horizon pack: dwell measured in years, not days - the
+  xz-2024-03 DRAFT (881-day supply-chain campaign as developer
+  telemetry; emits + passes its own fidelity gate; provenance pass
+  pending) (`docs/PACK3_CANDIDATES.md`, `packs/xz-2024-03/PACK-STATUS.md`)
 - [x] Pack variant tool: same anchors, different timing model seeds:
   `tools/variant.py`; front, back and sessions cadences
   (`docs/TIMING_ROBUSTNESS.md`)

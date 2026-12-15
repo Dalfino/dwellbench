@@ -22,6 +22,16 @@ The wave that closes the named gap and opens the standard.
   and get the receipted scorecard as an artifact. The fetch+run
   plumbing is smoke-tested against the public release zip with a
   third-party checkout.
+- **Pack 3 draft** (`packs/xz-2024-03/`, `docs/PACK3_CANDIDATES.md`):
+  the XZ supply-chain campaign reconstructed as *developer telemetry*
+  (git / GitHub / mailing list / CI) over 881 days - the long-horizon
+  pack and the second incident family. Emits deterministically and
+  passes its own fidelity gate (14 attack + 6,263 benign events,
+  family totals pinned to the verified paper); provenance pass and
+  first scored rows pending, so the pack ships DRAFT-marked, outside
+  the CI gate list. Engine change: `to_offset` accepts absolute
+  YYYY-MM-DD stamps for multi-year windows (packs 1/2 unaffected -
+  full suite green).
 - **Meta-analysis** (`tools/meta_analysis.py`, `docs/META-ANALYSIS.md`,
   three charts): the late_by distribution across timing variants, the
   noise-vs-quality frontier with its empty upper-left corner, and the

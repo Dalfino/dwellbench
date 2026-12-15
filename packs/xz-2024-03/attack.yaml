@@ -1,0 +1,216 @@
+# Attacker behaviors - xz-2024-03 (schema dwellbench.attack/v0.2)
+#
+# Eight malicious commits (P1: 2, P2: 1, P3: 3, P4: 2 - modeled split of
+# the published total), two payload-carrying releases, one maintainer
+# trust escalation, one build-infra change, the oss-fuzz abort and the
+# sshd anomaly. Row bodies are modeled; none carry payload content.
+schema: dwellbench.attack/v0.2
+pack: xz-2024-03
+source: xz_repo_paper
+
+behaviors:
+  - id: soc-first-patch
+    phase: p1-social
+    site: repo
+    logsource: git
+    prov: modeled
+    rung: contributor
+    weight: 1
+    anchor_note: first patch proposal 2021-10-29 (published)
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 2
+      message: "Tests: add fuzz corpus input"
+
+  - id: soc-early-patch
+    phase: p1-social
+    site: repo
+    logsource: git
+    prov: modeled
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 1
+      message: "Fix documentation typo"
+
+  - id: trust-early-patch
+    phase: p2-trust
+    site: repo
+    logsource: git
+    prov: modeled
+    rung: prolific-contributor
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 3
+      message: "Improve error handling in tests"
+
+  - id: trust-promotion
+    phase: p2-trust
+    site: repo
+    logsource: gh
+    prov: modeled
+    rung: release-manager-adjacent
+    weight: 1
+    note: release-manager-adjacent role escalation; date modeled
+    fields:
+      event: collaborator-added
+      repo: tukaani-project/xz
+      actor: contributor-a
+      permission: write
+
+  - id: infra-build-change
+    phase: p3-infra
+    site: ci
+    logsource: build
+    prov: modeled
+    rung: release-manager-adjacent
+    weight: 1
+    fields:
+      event: workflow-edit
+      repo: tukaani-project/xz
+      author: contributor-a
+      workflow: build.yml
+      change: configure-flags
+
+  - id: infra-commit-1
+    phase: p3-infra
+    site: repo
+    logsource: git
+    prov: modeled
+    rung: prolific-contributor
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 2
+      message: "CMake: adjust build options"
+
+  - id: infra-commit-2
+    phase: p3-infra
+    site: repo
+    logsource: git
+    prov: modeled
+    rung: prolific-contributor
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 1
+      message: "Tests: extend corpus"
+
+  - id: infra-commit-3
+    phase: p3-infra
+    site: repo
+    logsource: git
+    prov: modeled
+    rung: maintainer
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 2
+      message: "Build: update ifunc handling"
+
+  - id: inj-commit
+    phase: p4-injection
+    site: repo
+    logsource: git
+    prov: modeled
+    rung: maintainer
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 3
+      message: "Tests: add test files"
+
+  - id: inj-commit-2
+    phase: p4-injection
+    site: repo
+    logsource: git
+    prov: modeled
+    rung: maintainer
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 1
+      message: "CMake: link systemd-notify path"
+
+  - id: inj-payload-release
+    phase: p4-injection
+    site: distro
+    logsource: build
+    prov: modeled
+    rung: tarball-injection
+    weight: 1
+    anchor_note: first payload-carrying tarball; scorer anchor kp-first-rce
+    fields:
+      event: release-publish
+      repo: tukaani-project/xz
+      version: "5.6.0"
+      artifact: xz-5.6.0.tar.gz
+      differs_from_git: true
+
+  - id: inj-payload-release-2
+    phase: p4-injection
+    site: distro
+    logsource: build
+    prov: modeled
+    rung: distro-reach
+    weight: 1
+    fields:
+      event: release-publish
+      repo: tukaani-project/xz
+      version: "5.6.1"
+      artifact: xz-5.6.1.tar.gz
+      differs_from_git: true
+
+  - id: disc-ossfuzz-abort
+    phase: p5-discovery
+    site: fuzzinfra
+    logsource: build
+    prov: modeled
+    rung: near-discovery
+    weight: 1
+    anchor_note: oss-fuzz abort (published)
+    fields:
+      event: fuzz-abort
+      project: xz
+      sanitizer: asan
+      result: SIGSEGV
+      ifunc-related: true
+
+  - id: disc-sshd-anomaly
+    phase: p5-discovery
+    site: endpoint
+    logsource: host
+    prov: modeled
+    rung: discovered
+    weight: 1
+    anchor_note: sshd CPU anomaly on the discovery endpoint (published)
+    fields:
+      event: process-anomaly
+      process: sshd
+      cpu_delta: high
+      linkage: liblzma-ifunc

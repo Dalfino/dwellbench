@@ -55,13 +55,23 @@ class ContentError(Exception):
 
 
 def to_offset(window_start: datetime, when: str) -> int:
-    """Seconds from the campaign start for a 'MM-DD HH:MM' wall-clock stamp."""
-    month, rest = when.split("-")
-    day, hhmm = rest.split()
-    hh, mm = hhmm.split(":")
-    stamp = datetime(int(window_start.year), int(month), int(day),
-                     int(hh), int(mm), tzinfo=window_start.tzinfo)
-    return int((stamp - window_start).total_seconds())
+    """Seconds from the campaign start for a 'MM-DD HH:MM' wall-clock stamp.
+
+    Long-horizon packs span years, so an explicit 'YYYY-MM-DD HH:MM'
+    stamp is also accepted and resolves to its absolute date; the plain
+    'MM-DD HH:MM' form keeps resolving inside the window start's year,
+    exactly as before."""
+    for fmt in ("%m-%d %H:%M", "%Y-%m-%d %H:%M"):
+        try:
+            stamp = datetime.strptime(when.strip(), fmt).replace(
+                tzinfo=window_start.tzinfo)
+            if fmt == "%m-%d %H:%M":
+                stamp = stamp.replace(year=int(window_start.year))
+            return int((stamp - window_start).total_seconds())
+        except ValueError:
+            continue
+    raise ContentError(f"unparseable timestamp {when!r}: want 'MM-DD HH:MM' "
+                       f"or 'YYYY-MM-DD HH:MM'")
 
 
 # --------------------------------------------------------------------- loading

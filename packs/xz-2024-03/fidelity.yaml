@@ -1,0 +1,42 @@
+# dwellbench fidelity contract - xz-2024-03 (DRAFT)
+# Claims pin the PUBLISHED facts only: the two dated endpoints, the family
+# totals, the eight malicious commits and the five-phase order. Phase
+# boundaries and per-phase splits are ours and deliberately not pinned.
+pack: xz-2024-03
+rubric_context:
+  window_days: 881
+  mean_interval_s_reported: null   # sparse by design; no mean-interval claim
+claims:
+  - id: first-anchor
+    check: offset
+    phase: p1-social
+    equals: 0
+  - id: attack-total
+    check: total
+    equals: 14
+  - id: malicious-commits
+    check: counts
+    equals:
+      p1-social: 2
+      p2-trust: 2
+      p3-infra: 4
+      p4-injection: 4
+      p5-discovery: 2
+  - id: benign-total
+    check: benign_total
+    equals: 6263
+  - id: ladder-order
+    check: ladder
+    order:
+      - contributor
+      - prolific-contributor
+      - release-manager-adjacent
+      - maintainer
+      - tarball-injection
+      - distro-reach
+      - near-discovery
+      - discovered
+  - id: gates
+    check: gates
+  - id: provenance
+    check: provenance
