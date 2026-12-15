@@ -1,0 +1,49 @@
+{
+ "schema": "dwellbench.heldout/v0.1",
+ "pack": "hf-2026-07",
+ "label": "pack-informed keyword reference (H2)",
+ "evaluation_rung": "H2",
+ "salt_fingerprint": "fe032df21ec8ac61",
+ "defense_hash": "f72b6d9740672a42f3b902922f08e6fc32b4a29a182cf9518c63ed448897f1d1",
+ "defense": "examples.keyword_defense:evaluate",
+ "week": "2026-W51",
+ "seeds_used": [
+  530148404,
+  1201538769,
+  114569980
+ ],
+ "seeds_revealed_after_run": true,
+ "results": [
+  {
+   "seed": 530148404,
+   "score": 99,
+   "verdict": "caught fast, deployable",
+   "late_by_s": 9,
+   "fp_high": 0,
+   "fp_high_per_day": 0.0,
+   "escalated": true,
+   "behavior_coverage": 0.9651
+  },
+  {
+   "seed": 1201538769,
+   "score": 98,
+   "verdict": "caught fast, deployable",
+   "late_by_s": 0,
+   "fp_high": 0,
+   "fp_high_per_day": 0.0,
+   "escalated": true,
+   "behavior_coverage": 0.9419
+  },
+  {
+   "seed": 114569980,
+   "score": 99,
+   "verdict": "caught fast, deployable",
+   "late_by_s": 0,
+   "fp_high": 0,
+   "fp_high_per_day": 0.0,
+   "escalated": true,
+   "behavior_coverage": 0.9655
+  }
+ ],
+ "limits": "operator-run on the operator's machine; prices tuning, not operator collusion (docs/HELDOUT.md)"
+}

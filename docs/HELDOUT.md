@@ -84,6 +84,22 @@ The fingerprint lets a stranger verify a card claims the same salt,
 without revealing the seeds before they are derived. First H2 runs can
 now be produced with tools/heldout.py.
 
+## First H2 runs (2026-W51, completed)
+
+Two cards, salt fe032df21ec8ac61, seeds derived as
+HMAC(salt, defense_hash:pack:week) and revealed only after the run:
+
+| card | defense (hash) | pack | seeds | scores |
+|---|---|---|---|---|
+| [heldout-660a73a0-xz-2024-03](scorecards/heldout-660a73a0-xz-2024-03-2026-W51.json) | contributor-analytics (660a73a0) | xz-2024-03 | 57126234, 1376262226, 1044311722 | **84, 84, 84** |
+| [heldout-f72b6d97-hf-2026-07](scorecards/heldout-f72b6d97-hf-2026-07-2026-W51.json) | pack-informed keyword (f72b6d97) | hf-2026-07 | 530148404, 1201538769, 114569980 | **99, 98, 99** |
+
+Both defenses were tuned/smoked on other seeds; these three came from
+the operator salt. The contributor-analytics defense holds its mean
+(83.8 on the leaderboard seeds -> 84 on held-out seeds); the keyword
+reference holds 98-99. Limits (also printed on each card): operator-run
+on the operator's machine - prices tuning, not collusion.
+
 ## Status
 
 Implemented (v0.5 wave): `tools/heldout.py` with `run` - HMAC seed
