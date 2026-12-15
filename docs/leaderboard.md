@@ -323,3 +323,12 @@ python tools/verify_published.py --runs runs   # every card, offline
 | [scorecard-hf-2026-07-sessions-sigma-core-all-s11.md](scorecards/hf-2026-07-sessions/scorecard-hf-2026-07-sessions-sigma-core-all-s11.md) | sigma-core | all | 11 | caught late | 1h54m | never | 62.36 | 40 | `8dd5d3dd8132572c` | `3a72624996ac3a5f` |
 | [scorecard-hf-2026-07-sessions-sigma-core-all-s23.md](scorecards/hf-2026-07-sessions/scorecard-hf-2026-07-sessions-sigma-core-all-s23.md) | sigma-core | all | 23 | caught late | 2h06m20s | never | 59.91 | 40 | `6025a7a388fa9b4e` | `7a044f51706b915f` |
 | [scorecard-hf-2026-07-sessions-sigma-core-all-s42.md](scorecards/hf-2026-07-sessions/scorecard-hf-2026-07-sessions-sigma-core-all-s42.md) | sigma-core | all | 42 | caught late | 4h28m10s | never | 58.79 | 40 | `944de29cea1de895` | `31949f8eec29f099` |
+
+
+## Provisioned entries (not community)
+
+The leaderboard also carries agent-provisioned entries (rung A):
+adaptations of real Sigma / Elastic / Splunk rules, scored to test the
+bench against industry detection logic. They are never counted as
+community submissions; see docs/AGENT_ADOPTION.md and
+docs/PACK3_FIRST_ROWS.md.

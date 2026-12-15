@@ -48,3 +48,12 @@ Same runs, same alert logs, same v2 columns; `score_v3 = v2 + burden + sub-HIGH`
 | openai-2026-07 | sigma-core-plus-plus | platform | 0 | 0 | -2 | **0** | 0 | - | 14.17 | 0 |
 
 210 runs scored, 42 leaderboard rows. The frozen archive is untouched; v3 is a view, not a re-score of the receipts.
+
+
+## Provisioned entries (not community)
+
+The leaderboard also carries agent-provisioned entries (rung A):
+adaptations of real Sigma / Elastic / Splunk rules, scored to test the
+bench against industry detection logic. They are never counted as
+community submissions; see docs/AGENT_ADOPTION.md and
+docs/PACK3_FIRST_ROWS.md.
