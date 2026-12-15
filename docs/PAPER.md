@@ -47,18 +47,33 @@ CI check for any defense repo.
    clocks and the signed intake; the receipt chain and one-command
    offline verification; rubric_v2 gates; rubric_v3 volume pricing as
    an additive view (the freeze rule: new columns, never edited rows).
-3. **The bench in numbers** - 3 packs (2 intrusion reconstructions, 1
-   benign floor), 5 seeds, 3 SigmaHQ packages x 2 scopes, 3 timing
-   variants, 210 verified cards; the 93-quote provenance pass; the
-   42-seed fidelity CI gate.
+3. **The bench in numbers** - 4 packs (2 intrusion reconstructions, 1
+   developer-telemetry reconstruction, 1 benign floor), 5 seeds, 3
+   SigmaHQ packages x 2 scopes, 6 timing variants, 210 verified cards
+   + 30 agent-provisioned runs + 2 H2 held-out cards; the 105-quote
+   provenance pass across the three reconstructions (12/12 verified
+   for pack 3 against arXiv:2504.17473, including two corrections the
+   gate forced); the 42-seed fidelity CI gate.
 4. **Findings from the published cards** (all from
-   docs/META-ANALYSIS.md): out-of-the-box SigmaHQ escalates 1-7 hours
-   after first RCE at 60-117 HIGH+ benign pages/day; the ordering of
-   defenses is invariant under timing-variant cadences; the
-   quality/noise frontier's upper-left corner is empty for public
-   rules; volume pricing narrows the pack-informed reference's 99 to
-   84 while leaving its rank first; a pack-2 reference at 97 pages per
-   escalation shows high-signal detection is achievable.
+   docs/META-ANALYSIS.md, docs/AGENT_ADOPTION.md, docs/HELDOUT.md,
+   docs/PACK3_FIRST_ROWS.md): out-of-the-box SigmaHQ escalates 1-7
+   hours after first RCE at 60-117 HIGH+ benign pages/day; the
+   ordering of defenses is invariant under timing-variant cadences
+   (now also on pack 3, whose 881-day cadence makes contributor
+   analytics timing-robust by construction); the quality/noise
+   frontier's upper-left corner is empty for public rules; volume
+   pricing narrows the pack-informed reference's 99 to 84 while
+   leaving its rank first; a pack-2 reference at 97 pages per
+   escalation shows high-signal detection is achievable. NEW - the
+   mirror test: real rules from Sigma, Elastic and Splunk, adapted
+   with declared mappings and preserved severities, score 0-71 with
+   0-2.3% coverage and 0.0 fp/day across both intrusion packs - the
+   industry's suites are precise but blind to agent-intrusion
+   telemetry, and all three score zero on the pack whose telemetry is
+   proxy/HTTP+container. NEW - the first H2 cards (salt-derived seeds
+   revealed after the run): contributor-analytics 84/84/84 on pack 3
+   and the pack-informed reference 99/98/99 on pack 1, matching their
+   tuned means - held-out seeds reproduce tuned-seed ranks so far.
 5. **Threats to validity** - declared, not buried: reconstruction vs
    capture (timing models), public seeds (tuning risk), out-of-the-box
    rules (not tuned deployments), rubric blindness to attacker-row
@@ -78,6 +93,8 @@ CI check for any defense repo.
 - `docs/assets/meta-frontier.png` (noise/quality frontier)
 - `docs/assets/meta-v3-shift.png` (volume pricing effect)
 - `docs/assets/benign-noise-heatmap.png` (the benign floor's anatomy)
+- TO GENERATE: suite-vs-pack-family coverage matrix (docs/AGENT_ADOPTION.md
+  table as a heatmap; expected: a near-empty row for openai-2026-07)
 
 ## Experiments to add before submission
 
@@ -87,7 +104,11 @@ CI check for any defense repo.
 2. Cross-adapter parity: run the same events through a second engine
    (e.g. an ECS/Elastic passthrough) to show pack portability.
 3. Sensitivity of late_by to the timing model, computed over more
-   variants than the three shipped.
+   variants than the three shipped (pack 3 done: median 84 on all four
+   cadences; the dense packs remain the interesting case).
+4. H2 ladder population: weekly salted cards per defense hash, building
+   a longitudinal rank-stability record; H3 needs an operator the
+   submitter does not control.
 
 ## Venue notes
 

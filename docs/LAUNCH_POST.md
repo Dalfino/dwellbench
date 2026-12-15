@@ -63,16 +63,26 @@ paged 62 times a day.**
    naive / do-nothing, with late_by, visible, fp/day, score.
 4. The platform-scope zero: table of TTPs vs SigmaHQ coverage at any
    level.
-5. The k8s hard negatives: seven benign CI behaviors that fire named
+5. The mirror test: we stopped waiting for adopters and brought the
+   industry's own rules to the bench - real Sigma, Elastic and Splunk
+   detections adapted with declared mappings, scored under the same
+   protocol. Result: precise but blind (0.0 fp/day, 0-2.3% coverage,
+   all three score zero on the proxy/HTTP+container pack). Your rules
+   will be treated the same honest way.
+6. The k8s hard negatives: seven benign CI behaviors that fire named
    SigmaHQ rules on every sync - the benign floor is load-bearing.
-6. Rubric: why specificity gates the score, why visible differs from
+7. Rubric: why specificity gates the score, why visible differs from
    raw, what the verdict strings mean.
-7. Limits: reconstructed (not captured), auditd file-watch PATH/AVC
+8. Limits: reconstructed (not captured), auditd file-watch PATH/AVC
    missing, seven stream logsources with no SigmaHQ pass (counted, never
    dropped), rubric_v2 blind to alert volume, and a self-run card cannot
    prove the defense never saw labels. All declared in the README.
-8. Call to action: bring your stack via webhook or log-sink; publish
-   your late_by; the fidelity gate is the contract.
+   Held-out tuning risk is now priced separately: the H2 rung derives
+   seeds from an operator salt and publishes them only on the card.
+9. Call to action: bring your stack via webhook or log-sink; publish
+   your late_by; the fidelity gate is the contract. First two H2 cards
+   are up (84/84/84 and 99/98/99) - your defense hash gets its own
+   weekly salted slot.
 
 ## Assets
 
