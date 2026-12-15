@@ -93,8 +93,9 @@ CI check for any defense repo.
 - `docs/assets/meta-frontier.png` (noise/quality frontier)
 - `docs/assets/meta-v3-shift.png` (volume pricing effect)
 - `docs/assets/benign-noise-heatmap.png` (the benign floor's anatomy)
-- TO GENERATE: suite-vs-pack-family coverage matrix (docs/AGENT_ADOPTION.md
-  table as a heatmap; expected: a near-empty row for openai-2026-07)
+- `docs/assets/agent-adoption-matrix.png` (the mirror test: suite x
+  pack-family scores and coverage; the openai-2026-07 column is zero by
+  family, not by rule quality)
 
 ## Experiments to add before submission
 
