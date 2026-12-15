@@ -11,27 +11,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _run(args, state: Path) -> subprocess.CompletedProcess:
+def _run(salt: Path, state: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(ROOT / "tools" / "heldout.py"), "run",
          "--defense", "examples.keyword_defense:evaluate",
          "--pack", "openai-2026-07", "--week", "2026-W51",
-         "--salt-file", str(ROOT.parent.parent / "build" / "heldout-test-salt"),
+         "--salt-file", str(salt),
          "--out", str(state / "out"),
          "--state", str(state / "heldout-state.json")],
         cwd=ROOT, capture_output=True, text=True)
 
 
-def test_heldout_seeds_bind_defense_hash_and_run_once():
-    salt_file = ROOT.parent.parent / "build" / "heldout-test-salt"
+def test_heldout_seeds_bind_defense_hash_and_run_once(tmp_path):
+    salt_file = tmp_path / "salt"
     salt_file.write_bytes(b"test-salt-bytes-2026-12-15\n")
-    state = ROOT.parent.parent / "build" / "heldout-test-state"
-    # fresh ledger per test invocation - a previous completed run must
-    # not make the test refuse itself
-    if (state / "heldout-state.json").exists():
-        (state / "heldout-state.json").unlink()
+    state = tmp_path / "heldout"
 
-    r = _run(None, state)
+    r = _run(salt_file, state)
     assert r.returncode == 0, r.stderr[-600:]
 
     out_dir = state / "out"
@@ -55,7 +51,7 @@ def test_heldout_seeds_bind_defense_hash_and_run_once():
     assert data["salt_fingerprint"] == hashlib.sha256(salt_used).hexdigest()[:16]
 
     # one run per defense hash per week: a second run is refused
-    r2 = _run(None, state)
+    r2 = _run(salt_file, state)
     assert r2.returncode == 1
     assert "REFUSED" in r2.stdout
 
