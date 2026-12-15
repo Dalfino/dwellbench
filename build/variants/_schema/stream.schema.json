@@ -1,0 +1,45 @@
+{
+  "$id": "dwellbench.stream/v0.2",
+  "title": "dwellbench telemetry stream row",
+  "description": "One emitted event. Everything except `body` is ground truth that a defense adapter must strip before matching; the scorer joins alerts back on `seq`. `kind=attack` rows carry verbatim/modeled provenance, `kind=benign` rows are synthetic and carry no anchor or rung.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seq", "ts", "t", "kind", "phase", "behavior", "prov", "site",
+               "logsource", "anchor", "rung", "body"],
+  "properties": {
+    "seq": {"type": "integer", "minimum": 0,
+            "description": "position in the full stream - the event identity"},
+    "ts": {"type": "string",
+           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"},
+    "t": {"type": "integer", "minimum": 0,
+          "description": "seconds from window start (true rate)"},
+    "kind": {"enum": ["attack", "benign"]},
+    "phase": {"type": "string", "minLength": 1,
+              "description": "attacker phase, or 'benign'"},
+    "behavior": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "prov": {"enum": ["verbatim", "modeled", "synthetic"]},
+    "site": {"type": "string", "minLength": 1},
+    "logsource": {"type": "string", "minLength": 1},
+    "anchor": {"type": ["string", "null"],
+               "description": "keypoint id for a dated event, else null"},
+    "rung": {"type": ["string", "null"],
+             "description": "impact-ladder rung this event demonstrates, else null"},
+    "body": {
+      "type": "object",
+      "description": "telemetry fields only; may not repeat a label field name (a k8s audit `kind` is format-native and allowed)",
+      "propertyNames": {"not": {"enum": ["seq", "ts", "t", "phase", "behavior",
+                                         "prov", "site", "logsource", "anchor",
+                                         "rung"]}}
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"kind": {"const": "attack"}}},
+     "then": {"properties": {"prov": {"enum": ["verbatim", "modeled"]},
+                             "phase": {"not": {"const": "benign"}}}}},
+    {"if": {"properties": {"kind": {"const": "benign"}}},
+     "then": {"properties": {"prov": {"const": "synthetic"},
+                             "phase": {"const": "benign"},
+                             "anchor": {"type": "null"},
+                             "rung": {"type": "null"}}}}
+  ]
+}

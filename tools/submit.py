@@ -76,8 +76,12 @@ def main() -> int:
     if bool(args.webhook) != bool(args.secret):
         ap.error("--webhook and --secret go together")
 
-    pack_dir = (REPO / "packs" / args.pack).resolve()
-    if not pack_dir.exists():
+    # a shipped pack, or a timing variant derived on demand (same
+    # resolver the CI gate and the heldout harness use)
+    from tools.verify_published import pack_dir_for
+    try:
+        pack_dir = pack_dir_for(args.pack, REPO / "build")
+    except SystemExit:
         raise SystemExit(f"no such pack: {args.pack}")
     import yaml
     scenario = yaml.safe_load((pack_dir / "scenario.yaml").read_text(encoding="utf-8"))

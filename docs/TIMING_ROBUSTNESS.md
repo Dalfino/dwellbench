@@ -79,3 +79,31 @@ timing models leave alone.
 - The models are declared in `engine/timing.py`; adding one is a new
   model id, and existing cards keep the model they were scored under
   (`variant.json` in each derived pack).
+
+
+## xz-2024-03 (pack 3, sparse long-horizon telemetry) - 2026-12-15
+
+The contributor-analytics reference defense was scored on the base pack
+and three derived variants (front / burst / back, 5 leaderboard seeds
+each, gate-clean first):
+
+| pack | scores (seeds 3,7,11,23,42) | median | HIGH+ fp/day |
+|---|---|---|---|
+| xz-2024-03 (base) | 82, 84, 85, 84, 84 | 84 | 0.0 |
+| xz-2024-03-front | 82, 84, 85, 84, 85 | 84 | 0.0 |
+| xz-2024-03-burst | 82, 84, 85, 84, 84 | 84 | 0.0 |
+| xz-2024-03-back | 82, 84, 85, 84, 84 | 84 | 0.0 |
+
+**Timing-robust, and that is a finding about the family.** The
+campaign's escalation anchor is a release event (the divergent tarball)
+whose time is published, so re-cadencing the interior does not move it,
+and the behavioral rules ride multi-week windows that a sparse
+developer-campaign telemetry makes insensitive to jitter. The timing
+game that dominates the dense agentic packs (hf-2026-07's 34-to-68
+control swing) is absent here: over 881 days, WHEN inside a phase the
+attacker acts matters far less than THAT they did. Variant coverage
+0.42-0.50, identical to base.
+
+Tooling note: tools/submit.py now resolves derived variants through
+tools/verify_published.pack_dir_for (the same resolver as the CI gate
+and the H2 harness) - variant scoring no longer needs shipped packs.

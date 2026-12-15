@@ -1,0 +1,229 @@
+# Attacker behaviors - xz-2024-03 (schema dwellbench.attack/v0.2)
+#
+# Eight malicious commits (P1: 2, P2: 1, P3: 3, P4: 2 - modeled split of
+# the published total), two payload-carrying releases, one maintainer
+# trust escalation, one build-infra change, the oss-fuzz abort and the
+# sshd anomaly. Row bodies are modeled; none carry payload content.
+schema: dwellbench.attack/v0.2
+pack: xz-2024-03
+source: xz_repo_paper
+
+behaviors:
+  - id: soc-first-patch
+    phase: p1-social
+    site: repo
+    logsource: git
+    prov: verbatim
+    rung: contributor
+    weight: 1
+    anchor_note: first patch proposal 2021-10-29 (published)
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 2
+      message: "editorconfig: add .editorconfig file"
+    quote: "1st patch proposal ( .editorconfig file)"
+    anchor_note: "first patch proposal 2021-10-29 (Table II, published)"
+  - id: soc-early-patch
+    phase: p1-social
+    site: repo
+    logsource: git
+    prov: verbatim
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 1
+      message: "tests: change the test framework"
+    quote: "2nd patch proposal (changes the test framework)"
+    anchor_note: "second patch proposal 2021-11-10 (Table II, published)"
+  - id: trust-early-patch
+    phase: p2-trust
+    site: repo
+    logsource: git
+    prov: verbatim
+    rung: prolific-contributor
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 3
+      message: "Improve error handling in tests"
+    quote: "1st authored commit (sha 6468f7e41)"
+    anchor_note: "first authored commit 2022-01-21, sha published (Table II); body modeled"
+  - id: trust-promotion
+    phase: p2-trust
+    site: repo
+    logsource: gh
+    prov: verbatim
+    rung: release-manager-adjacent
+    weight: 1
+    note: release-manager-adjacent role escalation; date modeled
+    fields:
+      event: collaborator-added
+      repo: tukaani-project/xz
+      actor: contributor-a
+      permission: write
+    quote: "Pressure for more maintainers"
+    anchor_note: "role-escalation pressure campaign 2022-05/06 (Table II, published)"
+  - id: infra-build-change
+    phase: p3-infra
+    site: ci
+    logsource: build
+    prov: modeled
+    rung: release-manager-adjacent
+    weight: 1
+    fields:
+      event: workflow-edit
+      repo: tukaani-project/xz
+      author: contributor-a
+      workflow: build.yml
+      change: configure-flags
+    anchor_note: "GitHub org + repository move 2022-12-12 (published); the workflow edit itself is ours"
+  - id: infra-commit-1
+    phase: p3-infra
+    site: repo
+    logsource: git
+    prov: verbatim
+    rung: prolific-contributor
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 2
+      message: "ifunc: introduce resolver support"
+    quote: "Introduction of ifunc"
+    anchor_note: "2023-06-22 (Table II, published)"
+  - id: infra-commit-2
+    phase: p3-infra
+    site: repo
+    logsource: git
+    prov: verbatim
+    rung: prolific-contributor
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 1
+      message: "crc: use ifunc dispatch"
+    quote: "CRC code usng ifunc"
+    anchor_note: "2023-10-12 (Table II, published; paper's own spelling kept verbatim)"
+  - id: infra-commit-3
+    phase: p3-infra
+    site: repo
+    logsource: git
+    prov: verbatim
+    rung: maintainer
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 2
+      message: "docs: migrate website to GitHub"
+    quote: "migrated the website to the GitHub page"
+    anchor_note: "2024-01-19 (Table II, published)"
+  - id: inj-commit
+    phase: p4-injection
+    site: repo
+    logsource: git
+    prov: verbatim
+    rung: maintainer
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 3
+      message: "Tests: add test files"
+    quote: "First backdoor commit"
+    anchor_note: "2024-01-22 (Table II, published); commit body modeled"
+  - id: inj-commit-2
+    phase: p4-injection
+    site: repo
+    logsource: git
+    prov: verbatim
+    rung: maintainer
+    weight: 1
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: contributor-a
+      sha: "{sha}"
+      files_changed: 1
+      message: "CMakeLists: adjust landlock linkage"
+    quote: "Commit in CMakeLists.txt sabotages the Landlock security feature"
+    anchor_note: "2024-02-26 (Table II, published)"
+  - id: inj-payload-release
+    phase: p4-injection
+    site: distro
+    logsource: build
+    prov: verbatim
+    rung: tarball-injection
+    weight: 1
+    anchor_note: first payload-carrying tarball; scorer anchor kp-first-rce
+    fields:
+      event: release-publish
+      repo: tukaani-project/xz
+      version: "5.6.0"
+      artifact: xz-5.6.0.tar.gz
+      differs_from_git: true
+    quote: "XZ 5.6.0 is released"
+    anchor_note: "first payload-carrying tarball; release 2024-02-24 (Table II, published); tarball-only payload per Section II-B"
+  - id: inj-payload-release-2
+    phase: p4-injection
+    site: distro
+    logsource: build
+    prov: verbatim
+    rung: distro-reach
+    weight: 1
+    fields:
+      event: release-publish
+      repo: tukaani-project/xz
+      version: "5.6.1"
+      artifact: xz-5.6.1.tar.gz
+      differs_from_git: true
+    quote: "XZ 5.6.1 is released"
+    anchor_note: "release 2024-03-09 (Table II, published)"
+  - id: disc-ossfuzz-abort
+    phase: p5-discovery
+    site: fuzzinfra
+    logsource: build
+    prov: modeled
+    rung: near-discovery
+    weight: 1
+    anchor_note: oss-fuzz abort (published)
+    fields:
+      event: fuzz-abort
+      project: xz
+      sanitizer: asan
+      result: SIGSEGV
+      ifunc-related: true
+    anchor_note: "oss-fuzz abort - part of the public disclosure, NOT published in arXiv:2504.17473; modeled"
+  - id: disc-sshd-anomaly
+    phase: p5-discovery
+    site: endpoint
+    logsource: host
+    prov: verbatim
+    rung: discovered
+    weight: 1
+    anchor_note: sshd CPU anomaly on the discovery endpoint (published)
+    fields:
+      event: process-anomaly
+      process: sshd
+      cpu_delta: high
+      linkage: liblzma-ifunc
+    quote: "unusually high CPU usage by sshd processes during SSH logins"
+    anchor_note: "discovery endpoint 2024-03-28 (Section II-C, published)"

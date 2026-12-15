@@ -1,0 +1,15 @@
+{
+ "variant_of": "xz-2024-03",
+ "id": "xz-2024-03-burst",
+ "timing_model": "anchored-jitter-burst-v1",
+ "base_timing_model": "anchored-jitter-v1",
+ "source": {
+  "scenario.yaml": "ceb5e78033722c1c940b5317460e1dd0ea55a2e777499eb69a50bc26efb273c8",
+  "behaviors.yaml": "2ca79795c94ab7252ca49dcace792356034a103656725379ce282f88f3b46e67",
+  "attack.yaml": "8153abab119b5601bd333536ccd5fee21aa58c5b6fb7d3b81cb06692fe3a0315",
+  "benign.yaml": "4df0f097b1da1f2ca22db5eb5b7555fd5c0f7006901599729f4f0ee89069ba35",
+  "fidelity.yaml": "ce12c316ff513d356186f460e0619e831e88e658b84555afb6f79c55c279a5d3"
+ },
+ "variant_scenario_sha256": "c2ed49be5bbc0e6e5d22c48650e0a400565f1cc90de1022c96bab2758fc7cb7d",
+ "generated": "2026-12-15T17:57:28+00:00"
+}

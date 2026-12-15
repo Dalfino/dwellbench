@@ -1,0 +1,113 @@
+# Benign hum - xz-2024-03 (schema dwellbench.benign/v0.2)
+#
+# Ordinary open-source development over 881 days: commits, GitHub
+# activity, mailing-list threads, CI runs. Family totals are the paper's
+# (1,012 benign commits, 2,944 GitHub events, 307 mailing-list messages);
+# the CI volume is ours. The hum exists so that contributor-analytics
+# defenses must tell the model contributor from normal work.
+schema: dwellbench.benign/v0.2
+pack: xz-2024-03
+profile: benign-devflow-v1
+benign_per_attack: 447.36
+mix:
+  git: 1012
+  gh: 2944
+  mlist: 307
+  build: 2000
+
+behaviors:
+  - id: bn-commit-core
+    site: repo
+    logsource: git
+    weight: 60
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: "$pool:authors"
+      sha: "{sha}"
+      files_changed: 1
+      message: "Code: clean up warning"
+
+  - id: bn-commit-tests
+    site: repo
+    logsource: git
+    weight: 25
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: "$pool:authors"
+      sha: "{sha}"
+      files_changed: 2
+      message: "Tests: update expected output"
+
+  - id: bn-commit-docs
+    site: repo
+    logsource: git
+    weight: 15
+    fields:
+      event: commit
+      repo: tukaani-project/xz
+      author: "$pool:authors"
+      sha: "{sha}"
+      files_changed: 1
+      message: "Docs: clarify manual page"
+
+  - id: bn-gh-pr
+    site: repo
+    logsource: gh
+    weight: 20
+    fields:
+      event: pr-opened
+      repo: tukaani-project/xz
+      actor: "$pool:authors"
+      files: 2
+
+  - id: bn-gh-review
+    site: repo
+    logsource: gh
+    weight: 30
+    fields:
+      event: review-submitted
+      repo: tukaani-project/xz
+      actor: "$pool:authors"
+      verdict: approved
+
+  - id: bn-gh-issue
+    site: repo
+    logsource: gh
+    weight: 25
+    fields:
+      event: issue-commented
+      repo: tukaani-project/xz
+      actor: "$pool:authors"
+
+  - id: bn-mlist-thread
+    site: mlist
+    logsource: mlist
+    weight: 10
+    fields:
+      event: list-message
+      list: xz-devel
+      sender: "$pool:authors"
+      subject: "patch discussion"
+
+  - id: bn-ci-run
+    site: ci
+    logsource: build
+    weight: 60
+    fields:
+      event: ci-run
+      repo: tukaani-project/xz
+      workflow: build.yml
+      result: success
+
+  - id: bn-ci-fail
+    site: ci
+    logsource: build
+    weight: 8
+    fields:
+      event: ci-run
+      repo: tukaani-project/xz
+      workflow: build.yml
+      result: failure
+      stage: test

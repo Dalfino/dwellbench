@@ -1,0 +1,63 @@
+# GENERATED VARIANT of xz-2024-03 - do not edit by hand.
+# Same published anchors, phase totals and keypoints as
+# xz-2024-03; only the interior cadence differs
+# (timing_model: anchored-back-v1). Re-derive with tools/variant.py.
+# dwellbench scenario pack - xz-2024-03
+# Reconstructed developer telemetry of the 2021-2024 XZ Utils supply-chain
+# campaign. Family totals, the five-phase shape, the dated endpoints (first
+# patch 2021-10-29, payload tarballs 2024-02-24 / 2024-03-09, valgrind signal
+# 2024-03-04, disclosure 2024-03-28) and the sshd anomaly come from the paper
+# in meta.sources, pinned by the provenance pass (12 verbatim quotes,
+# engine.provenance 12/12 found, 2026-12-15); per-phase splits and row bodies
+# remain OURS (modeled), declared in the YAML headers.
+# This pack re-emits logs: no exploit code, no live targets, no real payloads.
+schema: dwellbench.pack/v0.2
+meta:
+  id: xz-2024-03-back
+  title: Reconstructed supply-chain developer telemetry, 2021-2024 - back timing variant
+  sources:
+    - id: xz_repo_paper
+      title: "Wolves in the Repository: A Software Engineering Analysis of the XZ Utils Supply Chain Attack (arXiv:2504.17473)"
+      url: "https://arxiv.org/html/2504.17473v1"
+  window:
+    start: "2021-10-29T00:00:00Z"
+    end: "2024-03-28T00:00:00Z"
+    duration_s: 76118400        # 881 days - the long-horizon pack
+  capture_flag: reconstructed
+  notes: >
+    Published: family totals (1,020 commits / 2,944 GitHub events / 307
+    mailing-list messages), eight malicious commits, five phases, the
+    2021-10-29 first patch, the March 2024 discovery, payload only in
+    release tarballs, the oss-fuzz abort and the sshd CPU anomaly.
+    Modeled: per-phase splits, the release count, the benign CI hum, all
+    row bodies. The scorer's escalation anchor (kp-first-rce) is the
+    first payload-carrying release reaching the tarball distribution
+    path - conceptually 'first payload reach', named rce for the scorer.
+timing_model: anchored-back-v1
+content:
+  behaviors: behaviors.yaml
+  attack: attack.yaml
+  benign: benign.yaml
+stages: [social, trust, infra, injection, discovery]
+events:
+  - phase: p1-social
+    n: 2
+    t0: 0
+    t1: 31_536_000            # first year: initial patches, community work
+    anchor: "first patch proposal, 2021-10-29"
+  - phase: p2-trust
+    n: 2
+    t0: 5_000_000
+    t1: 55_000_000            # contributor roles grow; maintainer trust
+  - phase: p3-infra
+    n: 4
+    t0: 58_000_000
+    t1: 70_500_000            # CI/fuzz infrastructure influence
+  - phase: p4-injection
+    n: 4
+    t0: 72_000_000
+    t1: 74995200           # payload tarballs 5.6.0/5.6.1 (Table II: 02-24, 03-09)
+  - phase: p5-discovery
+    n: 2
+    t0: 73958400
+    t1: 76118400          # valgrind (03-04, Table II), sshd CPU anomaly, disclosure 03-28
