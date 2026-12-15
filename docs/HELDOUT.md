@@ -73,6 +73,17 @@ card carries `evaluation_rung: H3` and a link to the journal.
   submitter might probe (timing of the weekly rotation is public by
   design).
 
+## Operator salt (registered 2026-12-15)
+
+An operator salt has been generated (openssl rand -hex 32) and is held
+OUTSIDE this repository; the repo records only its SHA-256 fingerprint:
+
+    salt fingerprint: fe032df21ec8ac61
+
+The fingerprint lets a stranger verify a card claims the same salt,
+without revealing the seeds before they are derived. First H2 runs can
+now be produced with tools/heldout.py.
+
 ## Status
 
 Implemented (v0.5 wave): `tools/heldout.py` with `run` - HMAC seed

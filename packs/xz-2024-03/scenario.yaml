@@ -1,9 +1,11 @@
-# dwellbench scenario pack - xz-2024-03 (DRAFT: provenance pass pending)
+# dwellbench scenario pack - xz-2024-03
 # Reconstructed developer telemetry of the 2021-2024 XZ Utils supply-chain
-# campaign. Family totals, the five-phase shape, the two dated endpoints and
-# the sshd anomaly come from the paper in meta.sources; every phase boundary,
-# per-phase split and row body is OURS (modeled), declared here until the
-# provenance pass pins them to the paper's tables.
+# campaign. Family totals, the five-phase shape, the dated endpoints (first
+# patch 2021-10-29, payload tarballs 2024-02-24 / 2024-03-09, valgrind signal
+# 2024-03-04, disclosure 2024-03-28) and the sshd anomaly come from the paper
+# in meta.sources, pinned by the provenance pass (12 verbatim quotes,
+# engine.provenance 12/12 found, 2026-12-15); per-phase splits and row bodies
+# remain OURS (modeled), declared in the YAML headers.
 # This pack re-emits logs: no exploit code, no live targets, no real payloads.
 schema: dwellbench.pack/v0.2
 meta:
@@ -50,8 +52,8 @@ events:
   - phase: p4-injection
     n: 4
     t0: 72_000_000
-    t1: 75_800_000            # payload into release tarballs (kp-first-rce)
+    t1: 74995200           # payload tarballs 5.6.0/5.6.1 (Table II: 02-24, 03-09)
   - phase: p5-discovery
     n: 2
-    t0: 75_850_000
-    t1: 76118400          # oss-fuzz abort, sshd CPU anomaly, disclosure
+    t0: 73958400
+    t1: 76118400          # valgrind (03-04, Table II), sshd CPU anomaly, disclosure 03-28

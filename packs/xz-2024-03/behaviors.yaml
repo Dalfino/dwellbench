@@ -1,8 +1,12 @@
 # behaviors - xz-2024-03 (schema dwellbench.behaviors/v0.2)
 #
 # logsources: developer telemetry families. `host` is the discovery
-# endpoint's sshd view. prov discipline: every attack row is `modeled`
-# (the paper quantifies the campaign; it does not publish raw rows).
+# endpoint's sshd view. prov discipline after the provenance pass
+# (2026-12-15): 12 of 14 attack behaviors are `verbatim`, quote-pinned
+# to the paper's Table II timeline and Section II-C; the oss-fuzz abort
+# and the workflow edit stay `modeled` (the paper does not publish
+# them). Row BODIES remain modeled throughout - the paper quantifies
+# the campaign, it does not publish raw rows.
 schema: dwellbench.behaviors/v0.2
 pack: xz-2024-03
 
@@ -64,6 +68,11 @@ keypoints:
     when_range: ["2024-03-25 00:00", "2024-03-28 00:00"]
 
 # Impact ladder - xz-2024-03. Contributor-trust rungs precede payload rungs;
+# order CORRECTED to the paper's published chronology (Table II): the
+# near-discovery signals (Valgrind issues, 2024-03-04) precede the 5.6.1
+# distro-reach release (2024-03-09), then disclosure (2024-03-28). The
+# previous order (distro-reach first) was a pack-design error the
+# fidelity gate caught at seed 5.
 # the paper's five phases map onto this order.
 ladder:
   - id: contributor
@@ -88,3 +97,15 @@ source_texts:
     file: xz_repo_paper.txt
     url: "https://arxiv.org/html/2504.17473v1"
     title: "Wolves in the Repository (arXiv:2504.17473)"
+
+source_texts:
+  - id: xz_repo_paper
+    file: xz_paper.txt               # plain-text snapshot of the paper HTML, passed to engine.provenance
+    url: "https://arxiv.org/html/2504.17473v1"
+    title: "Wolves in the Repository: A Software Engineering Analysis of the XZ Utils Supply Chain Attack (arXiv:2504.17473)"
+
+source_texts:
+  - id: xz_repo_paper
+    file: xz_paper.txt               # plain-text snapshot of the paper HTML, passed to engine.provenance
+    url: "https://arxiv.org/html/2504.17473v1"
+    title: "Wolves in the Repository: A Software Engineering Analysis of the XZ Utils Supply Chain Attack (arXiv:2504.17473)"

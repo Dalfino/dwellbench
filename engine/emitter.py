@@ -152,6 +152,25 @@ def emit_rows(pack_dir: Path, seed: int, speed: float = 1.0,
         for t, behavior, anchor in placed:
             rows.append(_row(t, behavior, "attack", anchor, rng, content))
 
+    # Ladder monotonicity: a rung later in the impact ladder must never
+    # have its FIRST appearance before an earlier rung's first
+    # appearance. Jitter and wide fill windows can invert that (caught by
+    # the fidelity gate on xz-2024-03 seed 5), so clamp first appearances
+    # into ladder order. Only first appearances matter to the claim:
+    # later rows of a rung are left alone, and ties stay legal.
+    rung_rows = [r for r in rows if r.get("rung")]
+    prev_t = -1
+    for rung in content.ladder:
+        sibs = [r for r in rung_rows if r["rung"] == rung["id"]]
+        if not sibs:
+            continue
+        floor_t = prev_t          # ties are legal - only strict inversions
+        if min(r["t"] for r in sibs) < floor_t:
+            for r in sibs:
+                if r["t"] < floor_t:
+                    r["t"] = floor_t
+        prev_t = min(r["t"] for r in sibs)
+
     n_attack = len(rows)
     if noise:
         profile = content.benign
