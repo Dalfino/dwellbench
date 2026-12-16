@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -40,10 +41,26 @@ from tools.variant import derive  # noqa: E402
 VARIANT_TIMING = {"front": "anchored-front-v1", "back": "anchored-back-v1",
                   "sessions": "anchored-sessions-v1", "burst": "anchored-jitter-burst-v1"}
 RUBRIC = ROOT / "scorer" / "rubric_v2.md"
+PACK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_CTRL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def valid_pack_id(pack_id: str) -> bool:
+    """No separators, no leading dot: a pack id can never path-traverse
+    out of packs/ or a variants work dir (red-team pass 2026-12-16)."""
+    return bool(PACK_ID_RE.match(pack_id))
+
+
+def clean_text(value: object, limit: int = 200) -> str:
+    """Control characters (ANSI terminal escapes) stripped, length capped -
+    a published card never gets to redraw the verifier's terminal."""
+    return _CTRL_RE.sub("", str(value))[:limit]
 
 
 def pack_dir_for(pack_id: str, work: Path) -> Path:
     """A shipped pack, or a timing variant derived into `work`."""
+    if not valid_pack_id(pack_id):
+        raise SystemExit(f"invalid pack id {pack_id!r}")
     own = ROOT / "packs" / pack_id
     if (own / "scenario.yaml").exists():
         return own
@@ -71,7 +88,8 @@ def _verify_group(job: tuple) -> tuple[bool, list[str]]:
             ok, msgs = verify_mod.verify(
                 pack_dir, stream, run / "alerts.jsonl", run / "scorecard.json", RUBRIC,
                 receipts=receipts if receipts.exists() else None, reemit=True)
-            who = (f"{card['pack']} {card.get('label') or card.get('adapter')} "
+            who = (f"{clean_text(card['pack'])} "
+                   f"{clean_text(card.get('label') or card.get('adapter'))} "
                    f"{(card.get('receipts') or {}).get('scope', 'all')} s{card['seed']}")
             points = "n/a" if card.get("score") is None else card["score"]
             lines.append(f"{'PASS' if ok else 'FAIL'}  {who}: score={points} "

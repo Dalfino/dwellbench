@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import importlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +40,39 @@ from tools.verify_published import pack_dir_for  # noqa: E402
 
 RUBRIC = REPO / "scorer" / "rubric_v2.md"
 WEEK_SEEDS = 3
+MIN_SALT_BYTES = 32                      # a brute-forceable salt voids H2
+
+
+def load_salt(path: str) -> bytes:
+    """The operator salt with a strength floor: seeds are published on the
+    card together with the fingerprint, so a stranger with a guessed salt
+    could otherwise re-derive and tune on every future week."""
+    salt = Path(path).read_bytes().strip()
+    if len(salt) < MIN_SALT_BYTES:
+        raise SystemExit(
+            f"salt file {path} is {len(salt)} bytes; H2 needs at least "
+            f"{MIN_SALT_BYTES}. Generate one offline: openssl rand -hex 32; "
+            "keep it outside any repository and share only its fingerprint.")
+    return salt
+
+
+def registered_fp_path() -> Path:
+    """The registry file; DWB_HELDOUT_FP overrides it for tests and for
+    an operator who keeps the fingerprint outside the checkout."""
+    env = os.environ.get("DWB_HELDOUT_FP")
+    return Path(env) if env else REPO / "docs" / "heldout-salt.fingerprint"
+
+
+def check_fingerprint(fp: str) -> None:
+    """A card may only carry the registered operator fingerprint
+    (docs/HELDOUT.md, 'Operator salt')."""
+    registry = registered_fp_path()
+    if registry.exists():
+        registered = registry.read_text(encoding="utf-8").strip().split()[0]
+        if fp != registered:
+            raise SystemExit(
+                f"salt fingerprint {fp} does not match the registered "
+                f"{registered} - refusing to write a card")
 
 
 def defense_hash(fn) -> str:
@@ -85,8 +119,9 @@ def one_run(fn, pack_id: str, seed: int, work: Path) -> dict:
 
 
 def run(args) -> int:
-    salt = Path(args.salt_file).read_bytes().strip()
+    salt = load_salt(args.salt_file)
     fp = hashlib.sha256(salt).hexdigest()[:16]
+    check_fingerprint(fp)
     fn = load_defense(args.defense)
     dhash = defense_hash(fn)
     seeds = derive_seeds(salt, dhash, args.pack, args.week)

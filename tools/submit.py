@@ -75,6 +75,10 @@ def main() -> int:
     args = ap.parse_args()
     if bool(args.webhook) != bool(args.secret):
         ap.error("--webhook and --secret go together")
+    from scorer.receipts import sanitize_text
+    label = sanitize_text(args.label)
+    if not label:
+        ap.error("--label needs at least one printable character")
 
     # a shipped pack, or a timing variant derived on demand (same
     # resolver the CI gate and the heldout harness use)
@@ -116,7 +120,7 @@ def main() -> int:
 
     # 3. score with a label, then hold the card against its own receipts
     result = score(rows, alerts, scenario, pack_dir, rubric)
-    receipts = {"label": args.label, "pack": args.pack, "seed": args.seed,
+    receipts = {"label": label, "pack": args.pack, "seed": args.seed,
                 "rubric": "rubric_v2.md@"
                           + __import__("hashlib").sha256(rubric.encode()).hexdigest()[:12],
                 "adapter": args.defense,
@@ -125,10 +129,10 @@ def main() -> int:
                 else __import__("hashlib").sha256(stream_path.read_bytes()).hexdigest(),
                 "alertlog_sha256": __import__("hashlib").sha256(
                     alerts_path.read_bytes()).hexdigest()}
-    card = score_mod.scorecard(result, receipts, args.label)
+    card = score_mod.scorecard(result, receipts, label)
     (args.out / "scorecard.md").write_text(card, encoding="utf-8")
     (args.out / "scorecard.json").write_text(
-        json.dumps({**result, "label": args.label, "pack": args.pack,
+        json.dumps({**result, "label": label, "pack": args.pack,
                     "seed": args.seed, "receipts": receipts}, indent=1),
         encoding="utf-8")
 
@@ -143,7 +147,7 @@ def main() -> int:
             return 1
 
     late = result.get("late_by_visible_s", result.get("late_by_s"))
-    print(f"{args.label} on {args.pack} seed {args.seed}: "
+    print(f"{label} on {args.pack} seed {args.seed}: "
           f"score {result['score']}, verdict {result['verdict']}, "
           f"late_by {late} s, HIGH+ fp/day {result['fp_high_per_day']}, "
           f"coverage {result['behavior_coverage']}")

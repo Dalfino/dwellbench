@@ -72,3 +72,25 @@ Prevention, protection of real defender infrastructure, multi-tenant
 hardening of the receiver (it binds to localhost; put TLS and auth in
 front if you expose it), and any claim about attacks the packs do not
 model (file-watch auditd records, for instance, are declared missing).
+
+## Red-team pass (2026-12-16)
+
+A hostile review of the tooling itself - the repo as target, not the
+packs as weapon. Findings, fixed the same day and pinned by
+`tests/test_redteam.py`:
+
+| # | finding | severity | fix |
+|---|---|---|---|
+| 1 | `pack_dir_for` joined the pack id into `packs/` unvalidated: a crafted scorecard's `pack` field could path-traverse the resolver | high | pack ids validated at the one resolver every entry point shares (`tools/verify_published.py`) |
+| 2 | `load_pack` read content files named by `scenario.yaml` without containment: a crafted pack could read arbitrary files into emitted telemetry | high | content paths resolved and required to stay inside the pack directory (`engine/emitter.py`) |
+| 3 | webhook read `Content-Length` unbounded, and a non-numeric header crashed the handler | medium | defensive parse (400) and a 4 MiB cap (413) |
+| 4 | `heldout.py` accepted any salt, including one short enough to brute-force against published seeds | medium | 32-byte floor in `load_salt` |
+| 5 | nothing enforced the registered H2 salt fingerprint: a card could carry any fingerprint | medium | `check_fingerprint` refuses cards that do not match `docs/heldout-salt.fingerprint` |
+| 6 | untrusted card labels were printed raw (ANSI terminal-escape injection) and passed unsanitized into cards | low | control characters stripped before print (`clean_text`, `sanitize_text`); submit labels sanitized at entry |
+| 7 | verifier parsed arbitrarily large scorecards/alert logs (parse bombs) | low | 64 MiB guard before every parse |
+| 8 | CI ran with default token permissions and tag-pinned actions | medium | `permissions: contents: read` on both workflows; actions pinned by commit SHA |
+
+Deliberately not a vulnerability: `submit.py` executes the defense the
+submitter names - that is the documented contract (your machine, your
+code, your confession). Secrets posture and reporting live in
+`SECURITY.md`.

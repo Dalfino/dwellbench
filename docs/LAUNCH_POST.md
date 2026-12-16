@@ -1,4 +1,4 @@
-# dwellbench launch post (DRAFT - never publish without the owner's go)
+# dwellbench launch post (approved by the owner 2026-12-16)
 
 Working title: **We replayed a 4.5-day AI-agent intrusion at machine
 speed. Out-of-the-box Sigma caught the payload, missed the platform, and

@@ -39,10 +39,19 @@ SCORED_FIELDS = ("escalated", "late_by_s", "late_by_visible_s",
                  "detection_latency_s", "fp_on_benign", "fp_high",
                  "fp_high_per_day", "score", "verdict",
                  "behavior_coverage", "ladder_at_escalation")
+MAX_INPUT_BYTES = 64 * 1024 * 1024       # parse-bomb guard for untrusted inputs
+
+
+def _check_size(path: Path, what: str) -> None:
+    size = Path(path).stat().st_size
+    if size > MAX_INPUT_BYTES:
+        raise SystemExit(f"{what} {path} is {size:,} bytes - over the "
+                         f"{MAX_INPUT_BYTES:,}-byte parse guard; refusing")
 
 
 def _load_card(scorecard_path: Path) -> dict:
     """Scorecards are markdown with a YAML front block; accept both."""
+    _check_size(scorecard_path, "scorecard")
     text = scorecard_path.read_text(encoding="utf-8")
     if text.startswith("---"):
         return yaml.safe_load(text.split("---", 2)[1]) or {}
@@ -50,6 +59,7 @@ def _load_card(scorecard_path: Path) -> dict:
 
 
 def read_jsonl(path: Path) -> list:
+    _check_size(path, "input")
     with Path(path).open(encoding="utf-8") as fh:
         return [json.loads(line) for line in fh if line.strip()]
 

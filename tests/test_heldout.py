@@ -10,8 +10,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# a strong salt (>= 32 bytes), as the harness's strength floor requires
+SALT = b"red-team-pass-salt-2026-12-16-0123456789abcdef"
+
 
 def _run(salt: Path, state: Path) -> subprocess.CompletedProcess:
+    import hashlib
+    import os
+    # the test registers its own salt fingerprint via the documented
+    # override, so it never touches the operator's registry file
+    registry = state / "registry.fp"
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text(hashlib.sha256(SALT).hexdigest()[:16] + "\n",
+                        encoding="utf-8")
+    env = {**os.environ, "DWB_HELDOUT_FP": str(registry)}
     return subprocess.run(
         [sys.executable, str(ROOT / "tools" / "heldout.py"), "run",
          "--defense", "examples.keyword_defense:evaluate",
@@ -19,12 +31,12 @@ def _run(salt: Path, state: Path) -> subprocess.CompletedProcess:
          "--salt-file", str(salt),
          "--out", str(state / "out"),
          "--state", str(state / "heldout-state.json")],
-        cwd=ROOT, capture_output=True, text=True)
+        cwd=ROOT, capture_output=True, text=True, env=env)
 
 
 def test_heldout_seeds_bind_defense_hash_and_run_once(tmp_path):
     salt_file = tmp_path / "salt"
-    salt_file.write_bytes(b"test-salt-bytes-2026-12-15\n")
+    salt_file.write_bytes(SALT + b"\n")
     state = tmp_path / "heldout"
 
     r = _run(salt_file, state)
@@ -41,7 +53,7 @@ def test_heldout_seeds_bind_defense_hash_and_run_once(tmp_path):
     # independent recomputation of the derivation (salt is stripped,
     # matching the harness's read of the salt file)
     dhash = data["defense_hash"]
-    salt_used = b"test-salt-bytes-2026-12-15"
+    salt_used = SALT
     digest = hmac.new(salt_used,
                       f"{dhash}:openai-2026-07:2026-W51".encode(),
                       hashlib.sha256).digest()

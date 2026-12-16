@@ -5,6 +5,14 @@ hostile, the gates move into CI, and the position gets receipts.
 
 ## What is new
 
+- **Red-team pass** (2026-12-16): eight findings from a hostile review
+  of the tooling itself, fixed and pinned by
+  `tests/test_redteam.py` - pack-id and pack-content path traversal,
+  an unbounded webhook body read, weak-salt acceptance in the H2
+  harness, unenforced salt fingerprint, terminal-escape and parse-bomb
+  guards, and CI token permissions with actions pinned by commit SHA.
+  The full table lives in `docs/THREAT_MODEL.md`; the posture and the
+  disclosure policy in `SECURITY.md`.
 - **Replay guard** (opt-in, both ends): `adapters/webhook.py
   --tolerance SECONDS` refuses POSTs without a fresh `X-DWB-Timestamp`
   and bodies the receiver has seen before; every refusal is journaled

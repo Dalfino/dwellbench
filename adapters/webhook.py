@@ -51,6 +51,7 @@ from pathlib import Path
 
 SIG_HEADER = "X-DWB-Signature"
 TS_HEADER = "X-DWB-Timestamp"
+MAX_BODY_BYTES = 4 * 1024 * 1024         # 4 MiB: pages are kilobytes (red team, 2026-12-16)
 
 
 def sign_body(body: bytes, secret: str) -> str:
@@ -122,7 +123,20 @@ class AlertReceiver(BaseHTTPRequestHandler):
         if self.path != "/alerts":
             self.send_error(404)
             return
-        length = int(self.headers.get("Content-Length", 0))
+        # The one header an attacker fully controls gets parsed defensively:
+        # garbage is a 400, a body over the cap is a 413 - never a crash,
+        # never an unbounded read into memory.
+        raw_len = self.headers.get("Content-Length", "0")
+        try:
+            length = int(raw_len)
+            if length < 0:
+                raise ValueError
+        except ValueError:
+            self.send_error(400, "invalid Content-Length")
+            return
+        if length > MAX_BODY_BYTES:
+            self.send_error(413, "body too large")
+            return
         raw = self.rfile.read(length) or b"{}"
         expected = sign_body(raw, self.secret) if self.secret else None
         got = self.headers.get(SIG_HEADER)

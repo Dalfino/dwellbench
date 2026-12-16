@@ -11,7 +11,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
+
+_CTRL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def sanitize_text(text: str, limit: int = 160) -> str:
+    """A label or pack name that is safe for a card, a leaderboard and a
+    terminal: control characters (ANSI escape sequences, CR/LF) are
+    replaced, whitespace is collapsed, length is capped."""
+    cleaned = _CTRL_RE.sub(" ", str(text))
+    return " ".join(cleaned.split())[:limit]
 
 
 def sha256_file(path: Path) -> str:

@@ -82,7 +82,11 @@ OUTSIDE this repository; the repo records only its SHA-256 fingerprint:
 
 The fingerprint lets a stranger verify a card claims the same salt,
 without revealing the seeds before they are derived. First H2 runs can
-now be produced with tools/heldout.py.
+now be produced with tools/heldout.py. Since the hardening pass
+(2026-12-16) the harness enforces both sides of this contract itself:
+`load_salt` refuses salt files under 32 bytes, and `check_fingerprint`
+refuses to write a card whose fingerprint differs from the registered
+one in `docs/heldout-salt.fingerprint`.
 
 ## First H2 runs (2026-W51, completed)
 

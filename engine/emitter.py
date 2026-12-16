@@ -78,8 +78,18 @@ def load_pack(pack_dir: Path) -> dict:
         if grp["n"] < 1 or grp["t0"] > grp["t1"]:
             raise PackError(f"bad event group {grp.get('phase')}")
     content = pack.get("content") or {}
+    pack_root = pack_dir.resolve()
     for name in CONTENT_FILES:
-        if not (pack_dir / content.get(name, "")).exists():
+        rel = content.get(name, "")
+        if not rel:
+            raise PackError(f"pack does not declare a {name} file")
+        target = (pack_dir / rel).resolve()
+        # A content path must stay inside the pack directory: a crafted
+        # scenario.yaml cannot read arbitrary files into emitted telemetry
+        # (red-team pass 2026-12-16).
+        if not target.is_relative_to(pack_root):
+            raise PackError(f"{name} file escapes the pack directory: {rel!r}")
+        if not target.exists():
             raise PackError(f"pack does not declare an existing {name} file")
     try:
         import jsonschema  # optional
