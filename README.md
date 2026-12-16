@@ -1,5 +1,10 @@
 # dwellbench
 
+<p align="center">
+  <img src="docs/assets/banner.png" width="100%"
+       alt="dwellbench - a receipted replay benchmark for machine-speed intrusion detection; three clocks: attacker dwell 4.5 days, first escalation 1-7 h late, verification one command">
+</p>
+
 [![ci](https://github.com/Dalfino/dwellbench/actions/workflows/ci.yml/badge.svg)](https://github.com/Dalfino/dwellbench/actions/workflows/ci.yml)
 [![fidelity](https://github.com/Dalfino/dwellbench/actions/workflows/fidelity.yml/badge.svg)](https://github.com/Dalfino/dwellbench/actions/workflows/fidelity.yml)
 
